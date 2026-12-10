@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/static_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_label"
+        android:scaleType="centerCrop"
+        android:src="@drawable/widget_placeholder" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/zone_prev"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="28"
+            android:background="@android:color/transparent"
+            android:clickable="true"
+            android:contentDescription="@string/widget_prev_cd"
+            android:focusable="true" />
+
+        <FrameLayout
+            android:id="@+id/zone_config"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="44"
+            android:background="@android:color/transparent"
+            android:clickable="true"
+            android:contentDescription="@string/widget_config_cd"
+            android:focusable="true" />
+
+        <FrameLayout
+            android:id="@+id/zone_next"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="28"
+            android:background="@android:color/transparent"
+            android:clickable="true"
+            android:contentDescription="@string/widget_next_cd"
+            android:focusable="true" />
+
+    </LinearLayout>
+
+</FrameLayout>
