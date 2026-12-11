@@ -31,34 +31,43 @@ enum class RefreshInterval(
     val minutes: Long
 ) {
     FAST(
-        displayName = "Fast (~2s)",
+        displayName = "Fast (2s)",
         shortLabel = "2s",
-        flipIntervalMs = 160,
-        transitionFrames = 5,
-        holdFrames = 7,
+        flipIntervalMs = 75,
+        transitionFrames = 11,
+        holdFrames = 15,
         minutes = 15L
     ),
     BALANCED(
-        displayName = "Balanced (~4s)",
-        shortLabel = "4s",
-        flipIntervalMs = 240,
-        transitionFrames = 5,
-        holdFrames = 11,
+        displayName = "Balanced (3s)",
+        shortLabel = "3s",
+        flipIntervalMs = 95,
+        transitionFrames = 11,
+        holdFrames = 19,
         minutes = 15L
     ),
     RELAXED(
-        displayName = "Relaxed (~6s)",
-        shortLabel = "6s",
-        flipIntervalMs = 340,
-        transitionFrames = 4,
-        holdFrames = 13,
+        displayName = "Relaxed (4s)",
+        shortLabel = "4s",
+        flipIntervalMs = 120,
+        transitionFrames = 10,
+        holdFrames = 22,
         minutes = 15L
     )
 }
 
+data class GalleryAlbum(
+    val bucketId: Long,
+    val name: String,
+    val coverUri: String,
+    val photoUris: List<String>,
+    val photoCount: Int
+)
+
 data class WidgetConfig(
     val widgetId: Int,
     val photoUris: List<String> = emptyList(),
+    val albumName: String = "",
     val currentIndex: Int = 0,
     val effect: TransitionEffect = TransitionEffect.GRID_REVEAL,
     val frameStyle: FrameStyle = FrameStyle.ROUNDED_SQUIRCLE,

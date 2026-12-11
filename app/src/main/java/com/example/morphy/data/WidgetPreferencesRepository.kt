@@ -123,6 +123,7 @@ class WidgetPreferencesRepository private constructor(context: Context) {
         val json = JSONObject().apply {
             put("widgetId", config.widgetId)
             put("photoUris", JSONArray(config.photoUris))
+            put("albumName", config.albumName)
             put("currentIndex", config.currentIndex)
             put("effect", config.effect.name)
             put("frameStyle", config.frameStyle.name)
@@ -149,6 +150,7 @@ class WidgetPreferencesRepository private constructor(context: Context) {
             WidgetConfig(
                 widgetId = json.optInt("widgetId", fallbackWidgetId),
                 photoUris = uris,
+                albumName = json.optString("albumName", ""),
                 currentIndex = json.optInt("currentIndex", 0),
                 effect = enumOrDefault(json.optString("effect"), TransitionEffect.GRID_REVEAL),
                 frameStyle = enumOrDefault(json.optString("frameStyle"), FrameStyle.ROUNDED_SQUIRCLE),
@@ -168,6 +170,7 @@ class WidgetPreferencesRepository private constructor(context: Context) {
         return WidgetConfig(
             widgetId = WidgetConfig.STUDIO_DEFAULT_WIDGET_ID,
             photoUris = emptyList(),
+            albumName = "",
             currentIndex = 0,
             effect = TransitionEffect.GRID_REVEAL,
             frameStyle = FrameStyle.ROUNDED_SQUIRCLE,

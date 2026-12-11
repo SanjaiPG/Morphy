@@ -1,31 +1,32 @@
 package com.example.morphy.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val AppleMusicDarkColorScheme = darkColorScheme(
-    primary = AppleMusicRed,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF3D131D),
-    onPrimaryContainer = Color(0xFFFFD9DF),
-    secondary = AppleMusicCoral,
-    onSecondary = Color.White,
-    secondaryContainer = ElevatedCardBgHigh,
-    onSecondaryContainer = LabelPrimary,
-    tertiary = AppleMusicPink,
-    background = ObsidianBg,
-    onBackground = LabelPrimary,
-    surface = ObsidianBg,
-    onSurface = LabelPrimary,
-    surfaceVariant = ElevatedCardBg,
-    onSurfaceVariant = LabelSecondary,
-    surfaceContainerLow = ElevatedCardBg,
-    surfaceContainer = ElevatedCardBg,
-    surfaceContainerHigh = ElevatedCardBgHigh,
-    outline = HairlineDivider,
-    outlineVariant = HairlineBorder
+private val ScoreLightColorScheme = lightColorScheme(
+    primary = ScoreInk,
+    onPrimary = ScoreWhite,
+    primaryContainer = ScoreSurfaceDeep,
+    onPrimaryContainer = ScoreInk,
+    secondary = ScoreLime,
+    onSecondary = ScoreInk,
+    secondaryContainer = ScoreSurface,
+    onSecondaryContainer = ScoreInk,
+    tertiary = ScoreCrimson,
+    onTertiary = Color.White,
+    background = ScoreWhite,
+    onBackground = ScoreInk,
+    surface = ScoreWhite,
+    onSurface = ScoreInk,
+    surfaceVariant = ScoreSurface,
+    onSurfaceVariant = ScoreMuted,
+    surfaceContainerLow = ScoreSurface,
+    surfaceContainer = ScoreSurface,
+    surfaceContainerHigh = ScoreSurfaceDeep,
+    outline = ScoreBorder,
+    outlineVariant = ScoreBorder
 )
 
 @Composable
@@ -33,7 +34,7 @@ fun MorphyTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = AppleMusicDarkColorScheme,
+        colorScheme = ScoreLightColorScheme,
         typography = Typography,
         content = content
     )

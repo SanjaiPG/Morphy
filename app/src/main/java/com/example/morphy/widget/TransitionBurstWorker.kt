@@ -99,7 +99,9 @@ class TransitionBurstWorker(
         }
 
         // Multi-photo continuous ViewFlipper loop pipeline
-        val (flipW, flipH) = processor.resolveFlipperDimensions(widgetOptions)
+        val (rawFlipW, rawFlipH) = processor.resolveFlipperDimensions(widgetOptions)
+        val flipW = rawFlipW.coerceAtMost(320)
+        val flipH = rawFlipH.coerceAtMost(320)
         val loopCount = count.coerceAtMost(WidgetConfig.MAX_FLIPPER_LOOP_PHOTOS)
         val loopIndices = buildList(loopCount) {
             when (direction) {
@@ -160,9 +162,10 @@ class TransitionBurstWorker(
                     seed = baseSeed + step * 97L
                 )
 
-                // Intermediate morph frames: (0, 1) open interval so hold frame provides p = 1.0
+                // Eased intermediate morph frames for smooth acceleration & deceleration
                 for (i in 1..transitionFrames) {
-                    val progress = i.toFloat() / (transitionFrames + 1).toFloat()
+                    val linear = i.toFloat() / (transitionFrames + 1).toFloat()
+                    val progress = easeInOutCubic(linear)
                     frameBitmap.eraseColor(0)
                     renderer.renderFrame(frameCanvas, photoA, photoB, progress)
 
@@ -195,7 +198,6 @@ class TransitionBurstWorker(
             appWidgetManager.updateAppWidget(widgetId, flipperViews)
             repo.updateCurrentIndex(widgetId, targetIdx)
 
-            // Allow launcher IPC to load new URIs before purging previous burst files
             delay(400L)
             cleanupOldBurstFiles(burstDir, widgetId, keepPrefix = "b_${widgetId}_${burstId}_")
         } finally {
@@ -206,6 +208,15 @@ class TransitionBurstWorker(
         }
 
         return Result.success()
+    }
+
+    private fun easeInOutCubic(t: Float): Float {
+        return if (t < 0.5f) {
+            4f * t * t * t
+        } else {
+            val f = -2f * t + 2f
+            1f - (f * f * f) / 2f
+        }
     }
 
     private fun saveWebP(bitmap: Bitmap, outFile: File, quality: Int) {
@@ -284,6 +295,6 @@ class TransitionBurstWorker(
         const val KEY_DIRECTION = "direction"
         const val KEY_STATIC_ONLY = "static_only"
 
-        private const val QUALITY = 82
+        private const val QUALITY = 80
     }
 }

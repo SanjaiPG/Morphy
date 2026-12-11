@@ -3,11 +3,14 @@ package com.example.morphy.render
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
-import android.os.Build
 import androidx.core.graphics.withSave
+import kotlin.math.PI
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.random.Random
 
 class JigsawDuotoneRenderer(
@@ -26,23 +29,19 @@ class JigsawDuotoneRenderer(
     private var cachedHeight = -1
     private var piecePaths: Array<Array<Path>>? = null
 
-    private val lut = IntArray(256)
-    private var srcPixels: IntArray? = null
-    private var dstPixels: IntArray? = null
-    private var duotoneBitmap: Bitmap? = null
-
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = MATTE_BOARD_COLOR
         style = Paint.Style.FILL
     }
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val duotonePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val fadeAPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF000000.toInt()
+        color = 0x22000000
         style = Paint.Style.FILL
     }
     private val pieceEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x30FFFFFF
+        color = 0x36FFFFFF
         style = Paint.Style.STROKE
         strokeWidth = 1f * density
     }
@@ -83,47 +82,36 @@ class JigsawDuotoneRenderer(
         canvas.drawRect(0f, 0f, w, h, bgPaint)
 
         // Smoothly fade out photoA during early assembly so frame 0 transitions seamlessly
-        val fadeA = (1f - (p / 0.18f)).coerceIn(0f, 1f)
+        val fadeA = (1f - (p / 0.22f)).coerceIn(0f, 1f)
         if (fadeA > 0.01f) {
             fadeAPaint.alpha = (fadeA * 255).toInt()
             drawScaledBitmap(canvas, photoA, w, h, fadeAPaint)
         }
 
         val paths = ensurePiecePaths(width, height)
-        val mappedPhotoB = buildDuotoneBitmapIfNeeded(photoB, p)
+        duotonePaint.colorFilter = buildDuotoneColorFilter(p)
 
-        val shadowRadius = (min(w, h) * 0.012f).coerceAtLeast(3f)
-        val shadowOffset = (min(w, h) * 0.006f).coerceAtLeast(2f)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P || !canvas.isHardwareAccelerated) {
-            shadowPaint.color = 0x3A000000
-            shadowPaint.setShadowLayer(shadowRadius, 0f, shadowOffset, 0x55000000)
-        } else {
-            shadowPaint.clearShadowLayer()
-            shadowPaint.color = 0x26000000
-        }
-
-        val edgeFade = if (p >= 0.92f) ((1f - p) / 0.08f).coerceIn(0f, 1f) else 1f
-        pieceEdgePaint.alpha = (edgeFade * 0x36).toInt()
+        val shadowOffset = (min(w, h) * 0.005f).coerceAtLeast(1.5f)
+        val edgeFade = if (p >= 0.90f) ((1f - p) / 0.10f).coerceIn(0f, 1f) else 1f
+        val shadowAlpha = (edgeFade * 0x26 * sin(p * PI).toFloat().coerceAtLeast(0.25f)).toInt().coerceIn(0, 0x28)
+        shadowPaint.alpha = shadowAlpha
+        pieceEdgePaint.alpha = (edgeFade * 0x38).toInt()
 
         for (r in 0 until rows) {
             for (c in 0 until cols) {
                 if (thresholds[r][c] <= p) {
                     val piecePath = paths[r][c]
 
-                    if (edgeFade > 0.02f) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P || !canvas.isHardwareAccelerated) {
-                            canvas.drawPath(piecePath, shadowPaint)
-                        } else {
-                            canvas.withSave {
-                                translate(0f, shadowOffset)
-                                drawPath(piecePath, shadowPaint)
-                            }
+                    if (shadowAlpha > 2) {
+                        canvas.withSave {
+                            translate(0f, shadowOffset)
+                            drawPath(piecePath, shadowPaint)
                         }
                     }
 
                     canvas.withSave {
                         clipPath(piecePath)
-                        drawScaledBitmap(this, mappedPhotoB, w, h, bitmapPaint)
+                        drawScaledBitmap(this, photoB, w, h, duotonePaint)
                     }
 
                     if (pieceEdgePaint.alpha > 2) {
@@ -134,61 +122,40 @@ class JigsawDuotoneRenderer(
         }
     }
 
-    private fun buildDuotoneBitmapIfNeeded(source: Bitmap, progress: Float): Bitmap {
-        // Return crisp natural photo for progress >= 0.92f
-        if (progress >= 0.92f) return source
+    /**
+     * Evaluates the duotone palette shift directly on the GPU via ColorMatrixColorFilter
+     * (zero CPU pixel loops or per-frame bitmap uploads).
+     */
+    private fun buildDuotoneColorFilter(progress: Float): ColorMatrixColorFilter? {
+        if (progress >= 0.92f) return null
+        val (shadowColor, highlightColor, mix) = computePaletteAndMix(progress)
+        if (mix <= 0.01f) return null
 
-        val w = source.width
-        val h = source.height
-        val count = w * h
-        if (count <= 0) return source
+        val sr = Color.red(shadowColor).toFloat()
+        val sg = Color.green(shadowColor).toFloat()
+        val sb = Color.blue(shadowColor).toFloat()
 
-        val src = srcPixels?.takeIf { it.size == count } ?: IntArray(count).also { srcPixels = it }
-        val dst = dstPixels?.takeIf { it.size == count } ?: IntArray(count).also { dstPixels = it }
-        val outBmp = duotoneBitmap?.takeIf { !it.isRecycled && it.width == w && it.height == h }
-            ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { duotoneBitmap = it }
+        val dr = (Color.red(highlightColor) - sr) / 255f
+        val dg = (Color.green(highlightColor) - sg) / 255f
+        val db = (Color.blue(highlightColor) - sb) / 255f
 
-        source.getPixels(src, 0, w, 0, 0, w, h)
+        val lr = 0.299f
+        val lg = 0.587f
+        val lb = 0.114f
+        val inv = 1f - mix
 
-        val (shadowColor, highlightColor, duotoneMix) = computePaletteAndMix(progress)
-        updateLut(shadowColor, highlightColor)
-
-        val mixInt = (duotoneMix * 256f).toInt().coerceIn(0, 256)
-        val invMixInt = 256 - mixInt
-
-        for (i in 0 until count) {
-            val px = src[i]
-            val a = (px ushr 24) and 0xFF
-            if (a == 0) {
-                dst[i] = 0
-                continue
-            }
-            val r = (px ushr 16) and 0xFF
-            val g = (px ushr 8) and 0xFF
-            val b = px and 0xFF
-
-            val lum = ((77 * r + 150 * g + 29 * b) shr 8).coerceIn(0, 255)
-            val duo = lut[lum]
-
-            if (mixInt >= 256) {
-                dst[i] = (a shl 24) or (duo and 0x00FFFFFF)
-            } else {
-                val dr = (duo ushr 16) and 0xFF
-                val dg = (duo ushr 8) and 0xFF
-                val db = duo and 0xFF
-                val outR = (r * invMixInt + dr * mixInt) shr 8
-                val outG = (g * invMixInt + dg * mixInt) shr 8
-                val outB = (b * invMixInt + db * mixInt) shr 8
-                dst[i] = (a shl 24) or (outR shl 16) or (outG shl 8) or outB
-            }
-        }
-
-        outBmp.setPixels(dst, 0, w, 0, 0, w, h)
-        return outBmp
+        val matrix = ColorMatrix(
+            floatArrayOf(
+                inv + mix * dr * lr, mix * dr * lg, mix * dr * lb, 0f, mix * sr,
+                mix * dg * lr, inv + mix * dg * lg, mix * dg * lb, 0f, mix * sg,
+                mix * db * lr, mix * db * lg, inv + mix * db * lb, 0f, mix * sb,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        return ColorMatrixColorFilter(matrix)
     }
 
     private fun computePaletteAndMix(progress: Float): Triple<Int, Int, Float> {
-        // Deep Indigo -> Electric Yellow -> Magenta/Coral -> Natural Photo (>= 0.92f)
         val indigoShadow = 0xFF1A1446.toInt()
         val yellowHighlight = 0xFFFDE047.toInt()
 
@@ -224,23 +191,6 @@ class JigsawDuotoneRenderer(
         }
     }
 
-    private fun updateLut(shadowColor: Int, highlightColor: Int) {
-        val sr = Color.red(shadowColor)
-        val sg = Color.green(shadowColor)
-        val sb = Color.blue(shadowColor)
-
-        val hr = Color.red(highlightColor)
-        val hg = Color.green(highlightColor)
-        val hb = Color.blue(highlightColor)
-
-        for (i in 0 until 256) {
-            val r = sr + ((hr - sr) * i) / 255
-            val g = sg + ((hg - sg) * i) / 255
-            val b = sb + ((hb - sb) * i) / 255
-            lut[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-        }
-    }
-
     private fun lerpColor(c0: Int, c1: Int, t: Float): Int {
         val r = (Color.red(c0) + (Color.red(c1) - Color.red(c0)) * t).toInt().coerceIn(0, 255)
         val g = (Color.green(c0) + (Color.green(c1) - Color.green(c0)) * t).toInt().coerceIn(0, 255)
@@ -268,46 +218,10 @@ class JigsawDuotoneRenderer(
                 val right = if (c == cols - 1) w else (c + 1) * cellW
                 Path().apply {
                     moveTo(left, top)
-                    // Top edge: left -> right (outward normal is -Y; hEdgeDirs[r][c] == +1 means downward into row r)
-                    appendJigsawEdge(
-                        path = this,
-                        x0 = left,
-                        y0 = top,
-                        x1 = right,
-                        y1 = top,
-                        dir = hEdgeDirs[r][c],
-                        tabDepth = tabDepth
-                    )
-                    // Right edge: top -> bottom (right-hand normal is -X; vEdgeDirs[r][c+1] == +1 means rightward)
-                    appendJigsawEdge(
-                        path = this,
-                        x0 = right,
-                        y0 = top,
-                        x1 = right,
-                        y1 = bottom,
-                        dir = vEdgeDirs[r][c + 1],
-                        tabDepth = tabDepth
-                    )
-                    // Bottom edge: right -> left (right-hand normal is -Y; hEdgeDirs[r+1][c] == +1 means downward)
-                    appendJigsawEdge(
-                        path = this,
-                        x0 = right,
-                        y0 = bottom,
-                        x1 = left,
-                        y1 = bottom,
-                        dir = hEdgeDirs[r + 1][c],
-                        tabDepth = tabDepth
-                    )
-                    // Left edge: bottom -> top (right-hand normal is +X; vEdgeDirs[r][c] == +1 means rightward)
-                    appendJigsawEdge(
-                        path = this,
-                        x0 = left,
-                        y0 = bottom,
-                        x1 = left,
-                        y1 = top,
-                        dir = vEdgeDirs[r][c],
-                        tabDepth = tabDepth
-                    )
+                    appendJigsawEdge(this, left, top, right, top, hEdgeDirs[r][c], tabDepth)
+                    appendJigsawEdge(this, right, top, right, bottom, vEdgeDirs[r][c + 1], tabDepth)
+                    appendJigsawEdge(this, right, bottom, left, bottom, hEdgeDirs[r + 1][c], tabDepth)
+                    appendJigsawEdge(this, left, bottom, left, top, vEdgeDirs[r][c], tabDepth)
                     close()
                 }
             }
@@ -318,13 +232,6 @@ class JigsawDuotoneRenderer(
         return paths
     }
 
-    /**
-     * Traces a symmetric jigsaw edge from (x0, y0) to (x1, y1).
-     * For horizontal edges (dy == 0), positive `dir` bulges downward (+Y).
-     * For vertical edges (dx == 0), positive `dir` bulges rightward (+X).
-     * Because control points are symmetric around u = 0.5, tracing the reversed edge
-     * (x1, y1) -> (x0, y0) with the exact same `dir` produces the identical curve in world space.
-     */
     private fun appendJigsawEdge(
         path: Path,
         x0: Float,
@@ -341,8 +248,6 @@ class JigsawDuotoneRenderer(
 
         val dx = x1 - x0
         val dy = y1 - y0
-        // World-space normal independent of traversal direction:
-        // Horizontal edge -> +Y normal; Vertical edge -> +X normal.
         val nx = if (kotlin.math.abs(dx) < 0.001f) dir.toFloat() else 0f
         val ny = if (kotlin.math.abs(dy) < 0.001f) dir.toFloat() else 0f
 

@@ -2,17 +2,16 @@ package com.example.morphy.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Apple Music Dark Mode Palette
-val AppleMusicRed = Color(0xFFFA2D48)
-val AppleMusicPink = Color(0xFFFF375F)
-val AppleMusicCoral = Color(0xFFFF6482)
+// Score-inspired Crisp Light Editorial Palette
+val ScoreWhite = Color(0xFFFFFFFF)
+val ScoreSurface = Color(0xFFF3F3F6)
+val ScoreSurfaceDeep = Color(0xFFE7E7E9)
+val ScoreBorder = Color(0xFFE1E1E6)
 
-val ObsidianBg = Color(0xFF0A0A0D)
-val ElevatedCardBg = Color(0xFF1C1C1E)
-val ElevatedCardBgHigh = Color(0xFF2C2C2E)
-val HairlineBorder = Color(0x18FFFFFF)
-val HairlineDivider = Color(0xFF38383A)
+val ScoreInk = Color(0xFF0A0909)
+val ScoreMuted = Color(0xFF7D7D85)
+val ScoreSubtle = Color(0xFFADADAD)
 
-val LabelPrimary = Color(0xFFFFFFFF)
-val LabelSecondary = Color(0xFF98989F)
-val LabelTertiary = Color(0xFF636366)
+val ScoreLime = Color(0xFF9DE82A)
+val ScoreLimeDark = Color(0xFF75B92E)
+val ScoreCrimson = Color(0xFFB81A19)

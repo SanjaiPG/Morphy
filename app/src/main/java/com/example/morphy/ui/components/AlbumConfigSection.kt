@@ -28,7 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,7 +44,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -51,28 +51,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.morphy.domain.model.FrameStyle
-import com.example.morphy.domain.model.RefreshInterval
 import com.example.morphy.domain.model.WidgetConfig
-import com.example.morphy.ui.theme.AppleMusicPink
-import com.example.morphy.ui.theme.AppleMusicRed
-import com.example.morphy.ui.theme.ElevatedCardBgHigh
-import com.example.morphy.ui.theme.HairlineBorder
-import com.example.morphy.ui.theme.HairlineDivider
-import com.example.morphy.ui.theme.LabelSecondary
+import com.example.morphy.ui.theme.ScoreBorder
+import com.example.morphy.ui.theme.ScoreCrimson
+import com.example.morphy.ui.theme.ScoreInk
+import com.example.morphy.ui.theme.ScoreLime
+import com.example.morphy.ui.theme.ScoreMuted
+import com.example.morphy.ui.theme.ScoreSurface
+import com.example.morphy.ui.theme.ScoreWhite
 
 @Composable
 fun AlbumConfigSection(
     config: WidgetConfig,
-    onPhotosChanged: (List<String>) -> Unit,
+    onOpenAlbumPicker: () -> Unit,
+    onPhotosChanged: (uris: List<String>, albumName: String) -> Unit,
     onCaptionChanged: (String) -> Unit,
     onShowExifDateChanged: (Boolean) -> Unit,
-    onIntervalChanged: (RefreshInterval) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 25)
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 50)
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             val persisted = uris.map { uri ->
@@ -85,11 +85,14 @@ fun AlbumConfigSection(
                 uri.toString()
             }
             val merged = (config.photoUris + persisted).distinct()
-            onPhotosChanged(merged)
+            onPhotosChanged(merged, "")
         }
     }
 
-    AppleMusicCard(modifier = modifier) {
+    ScoreCard(
+        modifier = modifier,
+        backgroundColor = ScoreSurface
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -98,49 +101,89 @@ fun AlbumConfigSection(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Photo Queue",
+                        text = "ALBUM & PHOTOS",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        fontWeight = FontWeight.Black,
+                        color = ScoreInk
                     )
                     Text(
-                        text = if (config.photoUris.isEmpty()) {
-                            "3 built-in sample scenes active"
-                        } else {
-                            "${config.photoUris.size} photo(s) queued"
+                        text = when {
+                            config.albumName.isNotBlank() && config.photoUris.isNotEmpty() ->
+                                "${config.albumName} • ${config.photoUris.size} photos"
+                            config.photoUris.isNotEmpty() ->
+                                "${config.photoUris.size} custom photo(s) queued"
+                            else ->
+                                "3 built-in sample scenes active — or pick an album"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary
+                        color = ScoreMuted
                     )
                 }
 
-                Row(
+                if (config.photoUris.isNotEmpty()) {
+                    ScoreLimeBadge(text = "${config.photoUris.size}")
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(listOf(AppleMusicRed, AppleMusicPink))
+                        .weight(1f)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ScoreInk)
+                        .clickable(onClick = onOpenAlbumPicker),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            tint = ScoreWhite,
+                            modifier = Modifier.size(17.dp)
                         )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = "SELECT ALBUM",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Black,
+                            color = ScoreWhite
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ScoreWhite)
+                        .border(1.dp, ScoreBorder, RoundedCornerShape(14.dp))
                         .clickable {
                             photoPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
-                        }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AddPhotoAlternate,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Add Photos",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.AddPhotoAlternate,
+                            contentDescription = null,
+                            tint = ScoreInk,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = "PICK PHOTOS",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = ScoreInk
+                        )
+                    }
                 }
             }
 
@@ -150,7 +193,7 @@ fun AlbumConfigSection(
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
                     itemsIndexed(
-                        items = config.photoUris,
+                        items = config.photoUris.take(30),
                         key = { index, uri -> "${index}_$uri" }
                     ) { index, uriString ->
                         PhotoThumbnailTile(
@@ -162,7 +205,7 @@ fun AlbumConfigSection(
                                     val mutable = config.photoUris.toMutableList()
                                     val item = mutable.removeAt(index)
                                     mutable.add(index - 1, item)
-                                    onPhotosChanged(mutable)
+                                    onPhotosChanged(mutable, config.albumName)
                                 }
                             },
                             onMoveRight = {
@@ -170,34 +213,34 @@ fun AlbumConfigSection(
                                     val mutable = config.photoUris.toMutableList()
                                     val item = mutable.removeAt(index)
                                     mutable.add(index + 1, item)
-                                    onPhotosChanged(mutable)
+                                    onPhotosChanged(mutable, config.albumName)
                                 }
                             },
                             onRemove = {
                                 val mutable = config.photoUris.toMutableList()
                                 mutable.removeAt(index)
-                                onPhotosChanged(mutable)
+                                val nextAlbum = if (mutable.isEmpty()) "" else config.albumName
+                                onPhotosChanged(mutable, nextAlbum)
                             }
                         )
                     }
+                }
+                if (config.photoUris.size > 30) {
+                    Text(
+                        text = "Showing first 30 of ${config.photoUris.size} album photos",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ScoreMuted
+                    )
                 }
             } else {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(82.dp)
+                        .height(78.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(ElevatedCardBgHigh.copy(alpha = 0.7f))
-                        .border(
-                            width = 0.8.dp,
-                            color = HairlineBorder,
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .clickable {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
+                        .background(ScoreWhite)
+                        .border(1.dp, ScoreBorder, RoundedCornerShape(16.dp))
+                        .clickable(onClick = onOpenAlbumPicker),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
@@ -207,22 +250,22 @@ fun AlbumConfigSection(
                         Icon(
                             imageVector = Icons.Rounded.PhotoLibrary,
                             contentDescription = null,
-                            tint = AppleMusicRed
+                            tint = ScoreInk
                         )
                         Text(
-                            text = "Tap to pick photos from your gallery",
+                            text = "Tap Select Album to load an entire gallery folder",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.85f)
+                            fontWeight = FontWeight.Medium,
+                            color = ScoreMuted
                         )
                     }
                 }
             }
 
-            HorizontalDivider(thickness = 0.6.dp, color = HairlineDivider)
+            HorizontalDivider(thickness = 1.dp, color = ScoreBorder)
 
-            // Polaroid Caption input
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppleMusicSectionLabel(
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ScoreSectionLabel(
                     text = if (config.frameStyle == FrameStyle.POLAROID) {
                         "Polaroid Caption"
                     } else {
@@ -234,20 +277,20 @@ fun AlbumConfigSection(
                     onValueChange = { if (it.length <= 42) onCaptionChanged(it) },
                     placeholder = {
                         Text(
-                            text = "e.g., Golden Hour",
-                            color = LabelSecondary
+                            text = "Enter caption (e.g., Golden Hour)",
+                            color = ScoreMuted
                         )
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = ElevatedCardBgHigh,
-                        unfocusedContainerColor = ElevatedCardBgHigh,
-                        focusedBorderColor = AppleMusicRed,
-                        unfocusedBorderColor = HairlineBorder,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        cursorColor = AppleMusicRed
+                        focusedContainerColor = ScoreWhite,
+                        unfocusedContainerColor = ScoreWhite,
+                        focusedBorderColor = ScoreInk,
+                        unfocusedBorderColor = ScoreBorder,
+                        focusedTextColor = ScoreInk,
+                        unfocusedTextColor = ScoreInk,
+                        cursorColor = ScoreInk
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -262,43 +305,25 @@ fun AlbumConfigSection(
                     Text(
                         text = "EXIF Capture Date",
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White
+                        fontWeight = FontWeight.Bold,
+                        color = ScoreInk
                     )
                     Text(
                         text = "Shows photo date inside Polaroid border",
                         style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary
+                        color = ScoreMuted
                     )
                 }
                 Switch(
                     checked = config.showExifDate,
                     onCheckedChange = onShowExifDateChanged,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = AppleMusicRed,
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = ElevatedCardBgHigh,
-                        uncheckedBorderColor = HairlineBorder
+                        checkedThumbColor = ScoreInk,
+                        checkedTrackColor = ScoreLime,
+                        uncheckedThumbColor = ScoreWhite,
+                        uncheckedTrackColor = Color(0xFFD0D0D6),
+                        uncheckedBorderColor = ScoreBorder
                     )
-                )
-            }
-
-            HorizontalDivider(thickness = 0.6.dp, color = HairlineDivider)
-
-            // Continuous Home Screen Loop Pace
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AppleMusicPillSelector(
-                    label = "Continuous Loop Pace",
-                    items = RefreshInterval.entries,
-                    selected = config.interval,
-                    itemLabel = { it.displayName },
-                    onSelect = onIntervalChanged
-                )
-                Text(
-                    text = "Continuously morphs between your photos every few seconds on the home screen",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelSecondary
                 )
             }
         }
@@ -318,8 +343,8 @@ private fun PhotoThumbnailTile(
         modifier = Modifier
             .size(width = 96.dp, height = 108.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(ElevatedCardBgHigh)
-            .border(0.8.dp, HairlineBorder, RoundedCornerShape(16.dp))
+            .background(ScoreWhite)
+            .border(1.dp, ScoreBorder, RoundedCornerShape(16.dp))
     ) {
         AsyncImage(
             model = Uri.parse(uriString),
@@ -328,31 +353,30 @@ private fun PhotoThumbnailTile(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Remove button (top-right)
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(5.dp)
-                .size(22.dp)
+                .size(24.dp)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.72f))
+                .background(ScoreWhite.copy(alpha = 0.94f))
+                .border(1.dp, ScoreBorder, CircleShape)
                 .clickable(onClick = onRemove),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = Icons.Rounded.DeleteOutline,
                 contentDescription = "Remove photo",
-                tint = Color.White,
+                tint = ScoreCrimson,
                 modifier = Modifier.size(13.dp)
             )
         }
 
-        // Reorder bar (bottom)
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.62f)),
+                .background(ScoreInk.copy(alpha = 0.78f)),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -364,15 +388,15 @@ private fun PhotoThumbnailTile(
                 Icon(
                     imageVector = Icons.Rounded.ChevronLeft,
                     contentDescription = "Move earlier",
-                    tint = if (index > 0) Color.White else Color.White.copy(alpha = 0.28f),
+                    tint = if (index > 0) ScoreWhite else ScoreWhite.copy(alpha = 0.30f),
                     modifier = Modifier.size(17.dp)
                 )
             }
             Text(
                 text = String.format("%02d", index + 1),
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White
+                fontWeight = FontWeight.Bold,
+                color = ScoreWhite
             )
             IconButton(
                 onClick = onMoveRight,
@@ -382,7 +406,7 @@ private fun PhotoThumbnailTile(
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = "Move later",
-                    tint = if (index < total - 1) Color.White else Color.White.copy(alpha = 0.28f),
+                    tint = if (index < total - 1) ScoreWhite else ScoreWhite.copy(alpha = 0.30f),
                     modifier = Modifier.size(17.dp)
                 )
             }

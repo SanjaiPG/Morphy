@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import androidx.core.graphics.withSave
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlin.random.Random
 
 class GridRevealRenderer(
@@ -19,7 +21,7 @@ class GridRevealRenderer(
     private val gridLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x26FFFFFF
         style = Paint.Style.STROKE
-        strokeWidth = 1.5f * density
+        strokeWidth = 1.4f * density
     }
     private val revealPath = Path()
 
@@ -64,14 +66,18 @@ class GridRevealRenderer(
             }
         }
 
-        // Translucent grid lines across the frame during the transition
-        for (c in 1 until cols) {
-            val x = c * cellW
-            canvas.drawLine(x, 0f, x, height, gridLinePaint)
-        }
-        for (r in 1 until rows) {
-            val y = r * cellH
-            canvas.drawLine(0f, y, width, y, gridLinePaint)
+        // Smoothly fade translucent grid lines in and out across the transition
+        val lineAlpha = (sin(p * PI).toFloat() * 0x36).toInt().coerceIn(0, 0x36)
+        if (lineAlpha > 1) {
+            gridLinePaint.alpha = lineAlpha
+            for (c in 1 until cols) {
+                val x = c * cellW
+                canvas.drawLine(x, 0f, x, height, gridLinePaint)
+            }
+            for (r in 1 until rows) {
+                val y = r * cellH
+                canvas.drawLine(0f, y, width, y, gridLinePaint)
+            }
         }
     }
 
@@ -136,7 +142,6 @@ class GridRevealRenderer(
             val result = Array(rows) { FloatArray(cols) }
             val denom = (total + 1).toFloat()
             order.forEachIndexed { index, (r, c) ->
-                // Map into (0, 1) so p = 0 reveals 0 cells and p = 1 reveals all cells
                 result[r][c] = (index + 1).toFloat() / denom
             }
             return result

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,21 +45,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.morphy.data.WidgetPreferencesRepository
 import com.example.morphy.domain.model.WidgetConfig
 import com.example.morphy.ui.components.AlbumConfigSection
+import com.example.morphy.ui.components.GalleryAlbumPickerSheet
 import com.example.morphy.ui.components.TransitionPreviewCard
-import com.example.morphy.ui.theme.AppleMusicPink
-import com.example.morphy.ui.theme.AppleMusicRed
-import com.example.morphy.ui.theme.ElevatedCardBg
-import com.example.morphy.ui.theme.HairlineBorder
-import com.example.morphy.ui.theme.LabelSecondary
 import com.example.morphy.ui.theme.MorphyTheme
-import com.example.morphy.ui.theme.ObsidianBg
+import com.example.morphy.ui.theme.ScoreBorder
+import com.example.morphy.ui.theme.ScoreInk
+import com.example.morphy.ui.theme.ScoreMuted
+import com.example.morphy.ui.theme.ScoreSurfaceDeep
+import com.example.morphy.ui.theme.ScoreWhite
 import com.example.morphy.widget.MorphyWidgetProvider
 import com.example.morphy.widget.WidgetScheduler
 import kotlinx.coroutines.launch
@@ -67,8 +67,8 @@ class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         )
 
         setResult(RESULT_CANCELED)
@@ -91,7 +91,6 @@ class WidgetConfigActivity : ComponentActivity() {
                     appWidgetId = appWidgetId,
                     repo = repo,
                     onSaveComplete = { savedConfig ->
-                        // Register valid RemoteViews synchronously before returning RESULT_OK
                         val appWidgetManager = AppWidgetManager.getInstance(applicationContext)
                         appWidgetManager.updateAppWidget(
                             appWidgetId,
@@ -138,6 +137,7 @@ private fun WidgetConfigScreen(
     var isEditingExisting by remember { mutableStateOf(false) }
     var replayTrigger by remember { mutableIntStateOf(0) }
     var isSaving by remember { mutableStateOf(false) }
+    var showAlbumSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(appWidgetId) {
         val existing = repo.getWidgetConfig(appWidgetId)
@@ -150,60 +150,101 @@ private fun WidgetConfigScreen(
         }
     }
 
+    if (showAlbumSheet && config != null) {
+        GalleryAlbumPickerSheet(
+            selectedAlbumName = config?.albumName.orEmpty(),
+            onDismiss = { showAlbumSheet = false },
+            onAlbumSelected = { album ->
+                config = config?.copy(
+                    photoUris = album.photoUris,
+                    albumName = album.name,
+                    currentIndex = 0
+                )
+            }
+        )
+    }
+
     Scaffold(
-        containerColor = ObsidianBg,
+        containerColor = ScoreWhite,
         bottomBar = {
             val activeConfig = config
+            val enabled = activeConfig != null && !isSaving
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ElevatedCardBg.copy(alpha = 0.96f))
-                    .border(0.6.dp, HairlineBorder)
+                    .background(ScoreWhite)
+                    .border(1.dp, ScoreBorder)
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                val enabled = activeConfig != null && !isSaving
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            if (enabled) {
-                                Brush.horizontalGradient(listOf(AppleMusicRed, AppleMusicPink))
-                            } else {
-                                Brush.horizontalGradient(listOf(Color(0xFF3A3A3C), Color(0xFF3A3A3C)))
-                            }
-                        )
-                        .clickable(enabled = enabled) {
-                            if (activeConfig != null && !isSaving) {
-                                isSaving = true
-                                scope.launch {
-                                    val normalized = activeConfig.copy(
-                                        widgetId = appWidgetId,
-                                        currentIndex = if (activeConfig.photoUris.isEmpty()) 0
-                                        else activeConfig.currentIndex.coerceIn(0, activeConfig.photoUris.lastIndex)
-                                    )
-                                    repo.saveWidgetConfig(normalized)
-                                    onSaveComplete(normalized)
-                                }
-                            }
-                        },
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (isEditingExisting) "Save Changes" else "Save & Add Widget",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                    Box(
+                        modifier = Modifier
+                            .weight(0.36f)
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ScoreWhite)
+                            .border(1.dp, ScoreBorder, RoundedCornerShape(14.dp))
+                            .clickable(enabled = activeConfig != null) { showAlbumSheet = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.FolderOpen,
+                                contentDescription = null,
+                                tint = ScoreInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "ALBUMS",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Black,
+                                color = ScoreInk
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(0.64f)
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (enabled) ScoreInk else ScoreSurfaceDeep)
+                            .clickable(enabled = enabled) {
+                                if (activeConfig != null && !isSaving) {
+                                    isSaving = true
+                                    scope.launch {
+                                        val normalized = activeConfig.copy(
+                                            widgetId = appWidgetId,
+                                            currentIndex = if (activeConfig.photoUris.isEmpty()) 0
+                                            else activeConfig.currentIndex.coerceIn(0, activeConfig.photoUris.lastIndex)
+                                        )
+                                        repo.saveWidgetConfig(normalized)
+                                        onSaveComplete(normalized)
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = ScoreWhite,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (isEditingExisting) "SAVE CHANGES" else "ADD WIDGET",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Black,
+                                color = ScoreWhite
+                            )
+                        }
                     }
                 }
             }
@@ -213,23 +254,23 @@ private fun WidgetConfigScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ObsidianBg)
+                .background(ScoreWhite)
                 .statusBarsPadding()
                 .padding(bottom = innerPadding.calculateBottomPadding())
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (isEditingExisting) "Edit Widget #$appWidgetId" else "Customize Widget",
+                    text = if (isEditingExisting) "EDIT WIDGET #$appWidgetId" else "CUSTOMIZE WIDGET",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White
+                    color = ScoreInk
                 )
                 Text(
-                    text = "Style, photo queue, and continuous transition pace",
+                    text = "Pick an album, transition style, and continuous loop pace",
                     style = MaterialTheme.typography.bodySmall,
-                    color = LabelSecondary
+                    color = ScoreMuted
                 )
             }
 
@@ -238,22 +279,21 @@ private fun WidgetConfigScreen(
                 replayTrigger = replayTrigger,
                 onEffectChange = { effect -> config = current.copy(effect = effect) },
                 onFrameStyleChange = { frame -> config = current.copy(frameStyle = frame) },
-                onPhotoFilterChange = { filter -> config = current.copy(photoFilter = filter) }
+                onPhotoFilterChange = { filter -> config = current.copy(photoFilter = filter) },
+                onIntervalChange = { interval -> config = current.copy(interval = interval) }
             )
 
             AlbumConfigSection(
                 config = current,
-                onPhotosChanged = { uris ->
-                    config = current.copy(photoUris = uris, currentIndex = 0)
+                onOpenAlbumPicker = { showAlbumSheet = true },
+                onPhotosChanged = { uris, albumName ->
+                    config = current.copy(photoUris = uris, albumName = albumName, currentIndex = 0)
                 },
                 onCaptionChanged = { caption ->
                     config = current.copy(captionText = caption)
                 },
                 onShowExifDateChanged = { showDate ->
                     config = current.copy(showExifDate = showDate)
-                },
-                onIntervalChanged = { interval ->
-                    config = current.copy(interval = interval)
                 }
             )
 

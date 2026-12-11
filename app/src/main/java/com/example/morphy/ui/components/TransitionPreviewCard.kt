@@ -3,9 +3,8 @@ package com.example.morphy.ui.components
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RenderNode
+import android.net.Uri
 import android.os.Build
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,13 +12,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -44,28 +45,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.morphy.data.ImageProcessor
 import com.example.morphy.domain.model.FrameStyle
 import com.example.morphy.domain.model.PhotoFilter
+import com.example.morphy.domain.model.RefreshInterval
 import com.example.morphy.domain.model.TransitionEffect
 import com.example.morphy.domain.model.WidgetConfig
 import com.example.morphy.render.TransitionRendererFactory
-import com.example.morphy.ui.theme.AppleMusicPink
-import com.example.morphy.ui.theme.AppleMusicRed
-import com.example.morphy.ui.theme.ElevatedCardBg
-import com.example.morphy.ui.theme.ElevatedCardBgHigh
-import com.example.morphy.ui.theme.HairlineBorder
-import com.example.morphy.ui.theme.LabelSecondary
+import com.example.morphy.ui.theme.ScoreBorder
+import com.example.morphy.ui.theme.ScoreInk
+import com.example.morphy.ui.theme.ScoreMuted
+import com.example.morphy.ui.theme.ScoreSurface
+import com.example.morphy.ui.theme.ScoreSurfaceDeep
+import com.example.morphy.ui.theme.ScoreWhite
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -76,6 +78,7 @@ fun TransitionPreviewCard(
     onEffectChange: (TransitionEffect) -> Unit,
     onFrameStyleChange: (FrameStyle) -> Unit,
     onPhotoFilterChange: (PhotoFilter) -> Unit,
+    onIntervalChange: (RefreshInterval) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -93,32 +96,41 @@ fun TransitionPreviewCard(
 
     var photoA by remember { mutableStateOf<Bitmap?>(null) }
     var photoB by remember { mutableStateOf<Bitmap?>(null) }
+    var loadedPairKey by remember { mutableStateOf<String?>(null) }
 
-    val uriA = uris[pairIndex % uris.size]
-    val uriB = uris[(pairIndex + 1) % uris.size]
+    // Preload cache for next bitmap so transitions swap with zero hitch
+    var preloadedIdx by remember { mutableIntStateOf(-1) }
+    var preloadedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var preloadedConfigKey by remember { mutableStateOf("") }
 
-    LaunchedEffect(
-        uriA,
-        uriB,
-        config.frameStyle,
-        config.photoFilter,
-        config.captionText,
-        config.showExifDate
-    ) {
-        val loadedA = processor.loadAndFramePhoto(
-            uriString = uriA,
-            targetWidth = ImageProcessor.DEFAULT_WIDGET_SIZE,
-            targetHeight = ImageProcessor.DEFAULT_WIDGET_SIZE,
-            frameStyle = config.frameStyle,
-            photoFilter = config.photoFilter,
-            captionText = config.captionText,
-            showExifDate = config.showExifDate
-        )
-        val loadedB = if (uriA == uriB) {
-            loadedA
+    val styleKey = "${config.frameStyle}_${config.photoFilter}_${config.captionText}_${config.showExifDate}_${uris.hashCode()}"
+    val currentIdxA = pairIndex % uris.size
+    val currentIdxB = (pairIndex + 1) % uris.size
+    val pairKey = "${currentIdxA}_${currentIdxB}_$styleKey"
+
+    LaunchedEffect(pairKey) {
+        val uriA = uris[currentIdxA]
+        val uriB = uris[currentIdxB]
+
+        val canReusePreloaded =
+            preloadedConfigKey == styleKey &&
+                preloadedIdx == currentIdxB &&
+                preloadedBitmap != null &&
+                preloadedBitmap?.isRecycled == false &&
+                photoB != null &&
+                photoB?.isRecycled == false &&
+                loadedPairKey?.endsWith(styleKey) == true
+
+        val loadedA: Bitmap
+        val loadedB: Bitmap
+        if (canReusePreloaded) {
+            loadedA = photoB!!
+            loadedB = preloadedBitmap!!
+            preloadedBitmap = null
+            preloadedIdx = -1
         } else {
-            processor.loadAndFramePhoto(
-                uriString = uriB,
+            loadedA = processor.loadAndFramePhoto(
+                uriString = uriA,
                 targetWidth = ImageProcessor.DEFAULT_WIDGET_SIZE,
                 targetHeight = ImageProcessor.DEFAULT_WIDGET_SIZE,
                 frameStyle = config.frameStyle,
@@ -126,16 +138,54 @@ fun TransitionPreviewCard(
                 captionText = config.captionText,
                 showExifDate = config.showExifDate
             )
+            loadedB = if (uriA == uriB) {
+                loadedA
+            } else {
+                processor.loadAndFramePhoto(
+                    uriString = uriB,
+                    targetWidth = ImageProcessor.DEFAULT_WIDGET_SIZE,
+                    targetHeight = ImageProcessor.DEFAULT_WIDGET_SIZE,
+                    frameStyle = config.frameStyle,
+                    photoFilter = config.photoFilter,
+                    captionText = config.captionText,
+                    showExifDate = config.showExifDate
+                )
+            }
         }
+
         val oldA = photoA
         val oldB = photoB
         photoA = loadedA
         photoB = loadedB
+        loadedPairKey = pairKey
+
         if (oldA != null && oldA !== loadedA && oldA !== loadedB && !oldA.isRecycled) {
             oldA.recycle()
         }
         if (oldB != null && oldB !== oldA && oldB !== loadedA && oldB !== loadedB && !oldB.isRecycled) {
             oldB.recycle()
+        }
+
+        // Warm next photo in background during transition so next loop step is instant
+        if (uris.size > 1) {
+            val nextNextIdx = (currentIdxB + 1) % uris.size
+            val nextNextUri = uris[nextNextIdx]
+            val pre = processor.loadAndFramePhoto(
+                uriString = nextNextUri,
+                targetWidth = ImageProcessor.DEFAULT_WIDGET_SIZE,
+                targetHeight = ImageProcessor.DEFAULT_WIDGET_SIZE,
+                frameStyle = config.frameStyle,
+                photoFilter = config.photoFilter,
+                captionText = config.captionText,
+                showExifDate = config.showExifDate
+            )
+            val oldPre = preloadedBitmap
+            preloadedBitmap = pre
+            preloadedIdx = nextNextIdx
+            preloadedConfigKey = styleKey
+            if (oldPre != null && oldPre !== loadedA && oldPre !== loadedB && oldPre !== pre && !oldPre.isRecycled) {
+                oldPre.recycle()
+            }
         }
     }
 
@@ -143,10 +193,13 @@ fun TransitionPreviewCard(
         onDispose {
             val a = photoA
             val b = photoB
+            val p = preloadedBitmap
             photoA = null
             photoB = null
+            preloadedBitmap = null
             if (a != null && !a.isRecycled) a.recycle()
             if (b != null && b !== a && !b.isRecycled) b.recycle()
+            if (p != null && p !== a && p !== b && !p.isRecycled) p.recycle()
         }
     }
 
@@ -158,9 +211,11 @@ fun TransitionPreviewCard(
         }
     }
 
-    LaunchedEffect(isPlaying, manualReplayCount, config.effect, uris.size) {
+    // Wait for current pair bitmaps to be ready before ticking so transitions never jump mid-flight
+    LaunchedEffect(isPlaying, manualReplayCount, config.effect, uris.size, loadedPairKey) {
         if (!isPlaying) return@LaunchedEffect
-        val durationNanos = 1_150_000_000L
+        if (loadedPairKey != pairKey) return@LaunchedEffect
+        val durationNanos = 1_100_000_000L
         while (isPlaying) {
             val startProgress = if (progress >= 0.995f) 0f else progress
             val startOffsetNanos = (startProgress * durationNanos).toLong()
@@ -168,17 +223,26 @@ fun TransitionPreviewCard(
             var current = startProgress
             while (isPlaying && current < 1f) {
                 val frameNanos = withFrameNanos { it }
-                current = ((frameNanos - startTimeNanos).toFloat() / durationNanos.toFloat())
+                val linear = ((frameNanos - startTimeNanos).toFloat() / durationNanos.toFloat())
                     .coerceIn(0f, 1f)
-                progress = current
+                current = linear
+                progress = linear
             }
             if (!isPlaying) break
-            delay(550L)
+            delay(500L)
             if (uris.size > 1) {
                 pairIndex = (pairIndex + 1) % uris.size
+                progress = 0f
+                break // wait for LaunchedEffect(loadedPairKey) on next preloaded pair
+            } else {
+                progress = 0f
             }
-            progress = 0f
         }
+    }
+
+    val easedProgress = remember(progress) {
+        val t = progress.coerceIn(0f, 1f)
+        if (t < 0.5f) 4f * t * t * t else 1f - ((-2f * t + 2f).let { it * it * it }) / 2f
     }
 
     val renderer = remember(config.effect, pairIndex, manualReplayCount, density) {
@@ -200,76 +264,27 @@ fun TransitionPreviewCard(
         }
     }
 
-    val rawGlowA = remember(photoA) { extractAmbientAccentColor(photoA, Color(0xFF4A1830)) }
-    val rawGlowB = remember(photoB) { extractAmbientAccentColor(photoB, Color(0xFF1D3354)) }
-    val glowA by animateColorAsState(targetValue = rawGlowA, animationSpec = tween(700), label = "glowA")
-    val glowB by animateColorAsState(targetValue = rawGlowB, animationSpec = tween(700), label = "glowB")
-
-    val cardShape = RoundedCornerShape(28.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(ElevatedCardBg)
-            .border(width = 0.8.dp, color = HairlineBorder, shape = cardShape)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Apple Music dynamic blurred artwork backdrop glow
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        glowA.copy(alpha = 0.52f),
-                        glowA.copy(alpha = 0.16f),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.25f, size.height * 0.18f),
-                    radius = size.width * 0.95f
-                )
-            )
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        glowB.copy(alpha = 0.45f),
-                        glowB.copy(alpha = 0.12f),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.82f, size.height * 0.42f),
-                    radius = size.width * 0.85f
-                )
-            )
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color(0xCC161618),
-                        ElevatedCardBg
-                    ),
-                    startY = size.height * 0.42f,
-                    endY = size.height
-                )
-            )
-        }
-
-        Column(
+        // Screen 3 Studio Showcase Stage
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(ScoreSurface)
+                .border(1.dp, ScoreBorder, RoundedCornerShape(26.dp))
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
         ) {
-            // Album-art square stage
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
+                    .fillMaxWidth(0.86f)
                     .aspectRatio(1f)
-                    .shadow(
-                        elevation = 24.dp,
-                        shape = RoundedCornerShape(22.dp),
-                        ambientColor = glowA,
-                        spotColor = glowB
-                    )
+                    .shadow(elevation = 16.dp, shape = RoundedCornerShape(22.dp))
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF121216)),
+                    .background(ScoreSurfaceDeep),
                 contentAlignment = Alignment.Center
             ) {
                 val bmpA = photoA
@@ -286,156 +301,211 @@ fun TransitionPreviewCard(
                             ) {
                                 renderNodeHolder.setPosition(0, 0, w, h)
                                 val recCanvas = renderNodeHolder.beginRecording(w, h)
-                                renderer.renderFrame(recCanvas, bmpA, bmpB, progress)
+                                renderer.renderFrame(recCanvas, bmpA, bmpB, easedProgress)
                                 renderNodeHolder.endRecording()
                                 native.drawRenderNode(renderNodeHolder)
                             } else {
                                 val bufferBmp = previewBuffer.obtain(w, h)
                                 bufferBmp.eraseColor(0)
                                 val swCanvas = previewBuffer.canvas
-                                renderer.renderFrame(swCanvas, bmpA, bmpB, progress)
+                                renderer.renderFrame(swCanvas, bmpA, bmpB, easedProgress)
                                 native.drawBitmap(bufferBmp, 0f, 0f, null)
                             }
                         }
                     }
                 }
             }
+        }
 
-            // Now-Playing title row + Apple Music transport buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        // Screen 3 Colorway-style Photo Strip
+        if (config.photoUris.isNotEmpty()) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = config.effect.displayName,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Photo ${(pairIndex % uris.size) + 1} of ${uris.size} • ${config.effect.subtitle}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.68f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                itemsIndexed(
+                    items = config.photoUris.take(15),
+                    key = { index, uri -> "${index}_$uri" }
+                ) { index, uriString ->
+                    val isCurrent = index == (pairIndex % uris.size)
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(ElevatedCardBgHigh.copy(alpha = 0.85f))
-                            .border(0.8.dp, HairlineBorder, CircleShape)
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ScoreSurface)
+                            .border(
+                                width = if (isCurrent) 2.dp else 1.dp,
+                                color = if (isCurrent) ScoreInk else ScoreBorder,
+                                shape = RoundedCornerShape(14.dp)
+                            )
                             .clickable {
+                                pairIndex = index
                                 progress = 0f
                                 isPlaying = true
                                 manualReplayCount++
-                            },
-                        contentAlignment = Alignment.Center
+                            }
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Replay,
-                            contentDescription = "Replay transition",
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(listOf(AppleMusicRed, AppleMusicPink))
-                            )
-                            .clickable {
-                                if (progress >= 0.99f) progress = 0f
-                                isPlaying = !isPlaying
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause preview" else "Play preview",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
+                        AsyncImage(
+                            model = Uri.parse(uriString),
+                            contentDescription = "Photo ${index + 1}",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
             }
+        }
 
-            // Scrubber bar
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Slider(
-                    value = progress,
-                    onValueChange = { newProgress ->
-                        isPlaying = false
-                        progress = newProgress
-                    },
-                    valueRange = 0f..1f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.White,
-                        activeTrackColor = Color.White.copy(alpha = 0.92f),
-                        inactiveTrackColor = Color.White.copy(alpha = 0.20f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+        // Product-style Header + Transport Buttons
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = config.effect.displayName.uppercase(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = ScoreInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    ScoreLimeBadge(text = "${config.interval.shortLabel} LOOP")
                     Text(
-                        text = "LIVE PREVIEW",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LabelSecondary
-                    )
-                    Text(
-                        text = "${(progress * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontWeight = FontWeight.SemiBold
+                        text = if (config.albumName.isNotBlank()) {
+                            "${config.albumName} • ${uris.size} photos"
+                        } else {
+                            "${uris.size} photos • 60fps"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ScoreMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            // Capsule pill selectors
-            AppleMusicPillSelector(
-                label = "Transition Effect",
-                items = TransitionEffect.entries,
-                selected = config.effect,
-                itemLabel = { it.displayName },
-                onSelect = { effect ->
-                    onEffectChange(effect)
-                    progress = 0f
-                    isPlaying = true
-                    manualReplayCount++
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ScoreSurface)
+                        .border(1.dp, ScoreBorder, RoundedCornerShape(12.dp))
+                        .clickable {
+                            progress = 0f
+                            isPlaying = true
+                            manualReplayCount++
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Replay,
+                        contentDescription = "Replay transition",
+                        tint = ScoreInk,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
-            )
 
-            AppleMusicPillSelector(
-                label = "Frame Style",
-                items = FrameStyle.entries,
-                selected = config.frameStyle,
-                itemLabel = { it.displayName },
-                onSelect = onFrameStyleChange
-            )
-
-            AppleMusicPillSelector(
-                label = "Photo Filter",
-                items = PhotoFilter.entries,
-                selected = config.photoFilter,
-                itemLabel = { it.displayName },
-                onSelect = onPhotoFilterChange
-            )
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ScoreInk)
+                        .clickable {
+                            if (progress >= 0.99f) progress = 0f
+                            isPlaying = !isPlaying
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause preview" else "Play preview",
+                        tint = ScoreWhite,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         }
+
+        // Scrubber slider
+        Column {
+            Slider(
+                value = progress,
+                onValueChange = { newProgress ->
+                    isPlaying = false
+                    progress = newProgress
+                },
+                valueRange = 0f..1f,
+                colors = SliderDefaults.colors(
+                    thumbColor = ScoreInk,
+                    activeTrackColor = ScoreInk,
+                    inactiveTrackColor = ScoreBorder
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = config.effect.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ScoreMuted
+                )
+                Text(
+                    text = "${(progress * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ScoreInk
+                )
+            }
+        }
+
+        // Selectors (Screen 3 Size-chip style)
+        ScorePillSelector(
+            label = "Transition Effect",
+            items = TransitionEffect.entries,
+            selected = config.effect,
+            itemLabel = { it.displayName },
+            onSelect = { effect ->
+                onEffectChange(effect)
+                progress = 0f
+                isPlaying = true
+                manualReplayCount++
+            }
+        )
+
+        ScorePillSelector(
+            label = "Frame Style",
+            items = FrameStyle.entries,
+            selected = config.frameStyle,
+            itemLabel = { it.displayName },
+            onSelect = onFrameStyleChange
+        )
+
+        ScorePillSelector(
+            label = "Photo Filter",
+            items = PhotoFilter.entries,
+            selected = config.photoFilter,
+            itemLabel = { it.displayName },
+            onSelect = onPhotoFilterChange
+        )
+
+        ScorePillSelector(
+            label = "Home Loop Pace",
+            items = RefreshInterval.entries,
+            selected = config.interval,
+            itemLabel = { it.displayName },
+            onSelect = onIntervalChange
+        )
     }
 }
 
