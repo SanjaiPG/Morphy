@@ -3,13 +3,14 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <ViewFlipper
+    <AdapterViewFlipper
         android:id="@+id/transition_flipper"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:autoStart="true"
         android:flipInterval="182" />
 
+    <ImageView android:id="@+id/empty_frame" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_placeholder" android:scaleType="centerCrop" />
     <include layout="@layout/widget_controls" />
 
 

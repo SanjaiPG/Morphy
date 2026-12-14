@@ -112,7 +112,7 @@ class WidgetConfigActivity : ComponentActivity() {
                             context = applicationContext,
                             widgetId = appWidgetId,
                             interval = savedConfig.interval,
-                            photoCount = photoCount
+                            photoCount = if (savedConfig.effect == com.example.morphy.domain.model.TransitionEffect.PHOTO) photoCount else 1
                         )
                         val resultValue = Intent().apply {
                             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

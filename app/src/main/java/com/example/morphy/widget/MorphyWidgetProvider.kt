@@ -57,7 +57,7 @@ class MorphyWidgetProvider : AppWidgetProvider() {
                             newConfig
                         }
                         val photoCount = config.photoUris.ifEmpty { WidgetConfig.SAMPLE_URIS }.size
-                        WidgetScheduler.schedulePeriodic(appContext, widgetId, config.interval, photoCount)
+                        WidgetScheduler.schedulePeriodic(appContext, widgetId, config.interval, if (config.effect == com.example.morphy.domain.model.TransitionEffect.PHOTO) photoCount else 1)
                         WidgetScheduler.triggerTransitionNow(
                             context = appContext,
                             widgetId = widgetId,
@@ -155,10 +155,10 @@ class MorphyWidgetProvider : AppWidgetProvider() {
             return views
         }
 
-        fun buildFlipperRemoteViews(
+        fun buildStreamingRemoteViews(
             context: Context,
             widgetId: Int,
-            frames: List<android.graphics.Bitmap>,
+            startIndex: Int,
             interval: com.example.morphy.domain.model.RefreshInterval
         ): RemoteViews {
             val layout = when (interval) {
@@ -166,15 +166,16 @@ class MorphyWidgetProvider : AppWidgetProvider() {
                 com.example.morphy.domain.model.RefreshInterval.BALANCED -> R.layout.widget_flipper
                 com.example.morphy.domain.model.RefreshInterval.RELAXED -> R.layout.widget_flipper_relaxed
             }
-            val views = RemoteViews(context.packageName, layout)
-            views.removeAllViews(R.id.transition_flipper)
-            for (frame in frames) {
-                val itemView = RemoteViews(context.packageName, R.layout.widget_frame_item)
-                itemView.setImageViewBitmap(R.id.frame_image, frame)
-                views.addView(R.id.transition_flipper, itemView)
+            val intent = Intent(context, GalleryFrameService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                putExtra(GalleryFrameService.EXTRA_START_INDEX, startIndex)
+                data = android.net.Uri.parse("morphy://frames/$widgetId/$startIndex/${System.nanoTime()}")
             }
-            bindTapZones(context, widgetId, views)
-            return views
+            return RemoteViews(context.packageName, layout).apply {
+                setRemoteAdapter(R.id.transition_flipper, intent)
+                setEmptyView(R.id.transition_flipper, R.id.empty_frame)
+                bindTapZones(context, widgetId, this)
+            }
         }
 
         private fun bindTapZones(context: Context, widgetId: Int, views: RemoteViews) {

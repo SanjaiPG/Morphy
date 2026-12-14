@@ -3,13 +3,11 @@ package com.example.morphy.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.morphy.data.ImageProcessor
 import com.example.morphy.data.WidgetPreferencesRepository
 import com.example.morphy.domain.model.WidgetConfig
-import com.example.morphy.render.TransitionRendererFactory
 
 class TransitionBurstWorker(
     appContext: Context,
@@ -45,7 +43,7 @@ class TransitionBurstWorker(
             currentIdx
         } else {
             val advance = if (direction == WidgetScheduler.DIRECTION_BATCH) {
-                if (config.effect == com.example.morphy.domain.model.TransitionEffect.PHOTO) 1 else minOf(count, WidgetConfig.MAX_FLIPPER_LOOP_PHOTOS)
+                1
             } else direction
             Math.floorMod(currentIdx + advance, count)
         }
@@ -61,34 +59,10 @@ class TransitionBurstWorker(
                 config.frameStyle, config.photoFilter)
             MorphyWidgetProvider.buildStaticRemoteViews(applicationContext, widgetId, bitmap)
         } else {
-            val loopCount = count.coerceAtMost(WidgetConfig.MAX_FLIPPER_LOOP_PHOTOS)
-            val steps = config.interval.transitionFrames
-            val (rawWidth, rawHeight) = processor.resolveFlipperDimensions(widgetOptions)
-            // The launcher limits aggregate RemoteViews bitmap memory relative to screen area.
-            val metrics = applicationContext.resources.displayMetrics
-            val pixelBudget = metrics.widthPixels.toDouble() * metrics.heightPixels / (loopCount * steps)
-            val scale = minOf(1.0, kotlin.math.sqrt(pixelBudget / (rawWidth * rawHeight)))
-            val width = (rawWidth * scale).toInt().coerceAtLeast(1)
-            val height = (rawHeight * scale).toInt().coerceAtLeast(1)
-            val photos = (0 until loopCount).map { offset ->
-                processor.loadAndFramePhoto(uris[(targetIdx + offset) % count], width, height,
-                    config.frameStyle, config.photoFilter)
-            }
-            val frames = buildList {
-                for (index in photos.indices) {
-                    val renderer = TransitionRendererFactory.create(config.effect, metrics.density, index.toLong())
-                    add(photos[index])
-                    for (step in 1 until steps) {
-                        val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                        renderer.renderFrame(Canvas(frame), photos[index], photos[(index + 1) % loopCount],
-                            step.toFloat() / steps)
-                        add(frame)
-                    }
-                }
-            }
-            MorphyWidgetProvider.buildFlipperRemoteViews(applicationContext, widgetId, frames,
-                config.interval)
+            MorphyWidgetProvider.buildStreamingRemoteViews(applicationContext, widgetId,
+                targetIdx, config.interval)
         }
+
         appWidgetManager.updateAppWidget(widgetId, views)
         MorphyWidgetProvider.clearLegacyFrames(applicationContext, widgetId)
         repo.updateCurrentIndex(widgetId, targetIdx)
