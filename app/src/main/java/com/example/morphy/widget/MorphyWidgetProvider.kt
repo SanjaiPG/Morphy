@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.widget.RemoteViews
 import com.example.morphy.R
@@ -80,7 +79,7 @@ class MorphyWidgetProvider : AppWidgetProvider() {
     ) {
         for (widgetId in appWidgetIds) {
             // Ensure a valid RemoteViews & tap zones are registered immediately
-            val initialViews = buildStaticRemoteViews(context, widgetId, imageUri = null)
+            val initialViews = buildStaticRemoteViews(context, widgetId, bitmap = null)
             appWidgetManager.updateAppWidget(widgetId, initialViews)
 
             WidgetScheduler.triggerTransitionNow(
@@ -114,21 +113,10 @@ class MorphyWidgetProvider : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val repo = WidgetPreferencesRepository.getInstance(appContext)
-                val staticDir = File(appContext.filesDir, STATIC_DIR_NAME)
-                val burstDir = File(appContext.cacheDir, BURST_DIR_NAME)
                 for (widgetId in appWidgetIds) {
                     WidgetScheduler.cancelWidgetWork(appContext, widgetId)
                     repo.deleteWidgetConfig(widgetId)
-                    if (staticDir.exists()) {
-                        staticDir.listFiles { file ->
-                            file.name.startsWith("static_${widgetId}_")
-                        }?.forEach { it.delete() }
-                    }
-                    if (burstDir.exists()) {
-                        burstDir.listFiles { file ->
-                            file.name.startsWith("b_${widgetId}_")
-                        }?.forEach { it.delete() }
-                    }
+                    clearLegacyFrames(appContext, widgetId)
                 }
             } finally {
                 pendingResult.finish()
@@ -143,14 +131,23 @@ class MorphyWidgetProvider : AppWidgetProvider() {
         const val STATIC_DIR_NAME = "widget_static"
         const val BURST_DIR_NAME = "widget_burst"
 
+        fun clearLegacyFrames(context: Context, widgetId: Int) {
+            File(context.filesDir, STATIC_DIR_NAME).listFiles { file ->
+                file.name.startsWith("static_${widgetId}_")
+            }?.forEach { it.delete() }
+            File(context.cacheDir, BURST_DIR_NAME).listFiles { file ->
+                file.name.startsWith("b_${widgetId}_")
+            }?.forEach { it.delete() }
+        }
+
         fun buildStaticRemoteViews(
             context: Context,
             widgetId: Int,
-            imageUri: Uri?
+            bitmap: android.graphics.Bitmap?
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_static)
-            if (imageUri != null) {
-                views.setImageViewUri(R.id.static_image, imageUri)
+            if (bitmap != null) {
+                views.setImageViewBitmap(R.id.static_image, bitmap)
             } else {
                 views.setImageViewResource(R.id.static_image, R.drawable.widget_placeholder)
             }
@@ -161,15 +158,19 @@ class MorphyWidgetProvider : AppWidgetProvider() {
         fun buildFlipperRemoteViews(
             context: Context,
             widgetId: Int,
-            frameUris: List<Uri>,
-            flipIntervalMs: Int
+            frames: List<android.graphics.Bitmap>,
+            interval: com.example.morphy.domain.model.RefreshInterval
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_flipper)
+            val layout = when (interval) {
+                com.example.morphy.domain.model.RefreshInterval.FAST -> R.layout.widget_flipper_fast
+                com.example.morphy.domain.model.RefreshInterval.BALANCED -> R.layout.widget_flipper
+                com.example.morphy.domain.model.RefreshInterval.RELAXED -> R.layout.widget_flipper_relaxed
+            }
+            val views = RemoteViews(context.packageName, layout)
             views.removeAllViews(R.id.transition_flipper)
-            views.setInt(R.id.transition_flipper, "setFlipInterval", flipIntervalMs)
-            for (uri in frameUris) {
+            for (frame in frames) {
                 val itemView = RemoteViews(context.packageName, R.layout.widget_frame_item)
-                itemView.setImageViewUri(R.id.frame_image, uri)
+                itemView.setImageViewBitmap(R.id.frame_image, frame)
                 views.addView(R.id.transition_flipper, itemView)
             }
             bindTapZones(context, widgetId, views)

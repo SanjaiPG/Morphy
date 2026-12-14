@@ -97,7 +97,7 @@ class WidgetConfigActivity : ComponentActivity() {
                             MorphyWidgetProvider.buildStaticRemoteViews(
                                 context = applicationContext,
                                 widgetId = appWidgetId,
-                                imageUri = null
+                                bitmap = null
                             )
                         )
 
@@ -132,6 +132,7 @@ private fun WidgetConfigScreen(
     repo: WidgetPreferencesRepository,
     onSaveComplete: (WidgetConfig) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var config by remember { mutableStateOf<WidgetConfig?>(null) }
     var isEditingExisting by remember { mutableStateOf(false) }
@@ -152,14 +153,15 @@ private fun WidgetConfigScreen(
 
     if (showAlbumSheet && config != null) {
         GalleryAlbumPickerSheet(
-            selectedAlbumName = config?.albumName.orEmpty(),
+            selectedBucketId = config?.bucketId,
             onDismiss = { showAlbumSheet = false },
             onAlbumSelected = { album ->
-                config = config?.copy(
-                    photoUris = album.photoUris,
-                    albumName = album.name,
-                    currentIndex = 0
-                )
+                config = config?.copy(bucketId = album.bucketId, albumName = album.name,
+                    photoUris = emptyList(), currentIndex = 0)
+                scope.launch {
+                    val photos = com.example.morphy.data.GalleryAlbumRepository.albumPhotos(context, album.bucketId)
+                    if (config?.bucketId == album.bucketId) config = config?.copy(photoUris = photos)
+                }
             }
         )
     }
@@ -200,9 +202,9 @@ private fun WidgetConfigScreen(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "ALBUMS",
+                                text = "Albums",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Medium,
                                 color = ScoreInk
                             )
                         }
@@ -239,9 +241,9 @@ private fun WidgetConfigScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (isEditingExisting) "SAVE CHANGES" else "ADD WIDGET",
+                                text = if (isEditingExisting) "Save changes" else "Add widget",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Medium,
                                 color = ScoreWhite
                             )
                         }
@@ -263,12 +265,12 @@ private fun WidgetConfigScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (isEditingExisting) "EDIT WIDGET #$appWidgetId" else "CUSTOMIZE WIDGET",
+                    text = if (isEditingExisting) "Edit widget" else "Customize widget",
                     style = MaterialTheme.typography.headlineMedium,
                     color = ScoreInk
                 )
                 Text(
-                    text = "Pick an album, transition style, and continuous loop pace",
+                    text = "Choose the photos and appearance for your home screen.",
                     style = MaterialTheme.typography.bodySmall,
                     color = ScoreMuted
                 )
@@ -287,13 +289,7 @@ private fun WidgetConfigScreen(
                 config = current,
                 onOpenAlbumPicker = { showAlbumSheet = true },
                 onPhotosChanged = { uris, albumName ->
-                    config = current.copy(photoUris = uris, albumName = albumName, currentIndex = 0)
-                },
-                onCaptionChanged = { caption ->
-                    config = current.copy(captionText = caption)
-                },
-                onShowExifDateChanged = { showDate ->
-                    config = current.copy(showExifDate = showDate)
+                    config = current.copy(bucketId = null, photoUris = uris, albumName = albumName, currentIndex = 0)
                 }
             )
 

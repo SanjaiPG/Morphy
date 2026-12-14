@@ -2,7 +2,10 @@
 <resources>
 
     <style name="Theme.Morphy" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#FFFFFF</item>
-        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:windowBackground">#FAF9F6</item>
+        <item name="android:colorBackground">#FAF9F6</item>
+    </style>
+    <style name="Theme.Morphy.Launch" parent="Theme.Morphy">
+        <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
 </resources>

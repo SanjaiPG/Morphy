@@ -30,32 +30,23 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.example.morphy.domain.model.FrameStyle
 import com.example.morphy.domain.model.WidgetConfig
 import com.example.morphy.ui.theme.ScoreBorder
 import com.example.morphy.ui.theme.ScoreCrimson
 import com.example.morphy.ui.theme.ScoreInk
-import com.example.morphy.ui.theme.ScoreLime
 import com.example.morphy.ui.theme.ScoreMuted
 import com.example.morphy.ui.theme.ScoreSurface
 import com.example.morphy.ui.theme.ScoreWhite
@@ -65,14 +56,12 @@ fun AlbumConfigSection(
     config: WidgetConfig,
     onOpenAlbumPicker: () -> Unit,
     onPhotosChanged: (uris: List<String>, albumName: String) -> Unit,
-    onCaptionChanged: (String) -> Unit,
-    onShowExifDateChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 50)
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             val persisted = uris.map { uri ->
@@ -101,9 +90,9 @@ fun AlbumConfigSection(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "ALBUM & PHOTOS",
+                        text = "Album & photos",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Medium,
                         color = ScoreInk
                     )
                     Text(
@@ -111,7 +100,7 @@ fun AlbumConfigSection(
                             config.albumName.isNotBlank() && config.photoUris.isNotEmpty() ->
                                 "${config.albumName} • ${config.photoUris.size} photos"
                             config.photoUris.isNotEmpty() ->
-                                "${config.photoUris.size} custom photo(s) queued"
+                                "${config.photoUris.size} selected photos"
                             else ->
                                 "3 built-in sample scenes active — or pick an album"
                         },
@@ -120,9 +109,6 @@ fun AlbumConfigSection(
                     )
                 }
 
-                if (config.photoUris.isNotEmpty()) {
-                    ScoreLimeBadge(text = "${config.photoUris.size}")
-                }
             }
 
             Row(
@@ -147,9 +133,9 @@ fun AlbumConfigSection(
                         )
                         Spacer(Modifier.width(7.dp))
                         Text(
-                            text = "SELECT ALBUM",
+                            text = "Select album",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Medium,
                             color = ScoreWhite
                         )
                     }
@@ -178,7 +164,7 @@ fun AlbumConfigSection(
                         )
                         Spacer(Modifier.width(7.dp))
                         Text(
-                            text = "PICK PHOTOS",
+                            text = "Pick photos",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = ScoreInk
@@ -193,7 +179,7 @@ fun AlbumConfigSection(
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
                     itemsIndexed(
-                        items = config.photoUris.take(30),
+                        items = config.photoUris,
                         key = { index, uri -> "${index}_$uri" }
                     ) { index, uriString ->
                         PhotoThumbnailTile(
@@ -225,107 +211,9 @@ fun AlbumConfigSection(
                         )
                     }
                 }
-                if (config.photoUris.size > 30) {
-                    Text(
-                        text = "Showing first 30 of ${config.photoUris.size} album photos",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ScoreMuted
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(78.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(ScoreWhite)
-                        .border(1.dp, ScoreBorder, RoundedCornerShape(16.dp))
-                        .clickable(onClick = onOpenAlbumPicker),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PhotoLibrary,
-                            contentDescription = null,
-                            tint = ScoreInk
-                        )
-                        Text(
-                            text = "Tap Select Album to load an entire gallery folder",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = ScoreMuted
-                        )
-                    }
-                }
+
             }
 
-            HorizontalDivider(thickness = 1.dp, color = ScoreBorder)
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ScoreSectionLabel(
-                    text = if (config.frameStyle == FrameStyle.POLAROID) {
-                        "Polaroid Caption"
-                    } else {
-                        "Polaroid Caption (Polaroid Frame)"
-                    }
-                )
-                OutlinedTextField(
-                    value = config.captionText,
-                    onValueChange = { if (it.length <= 42) onCaptionChanged(it) },
-                    placeholder = {
-                        Text(
-                            text = "Enter caption (e.g., Golden Hour)",
-                            color = ScoreMuted
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = ScoreWhite,
-                        unfocusedContainerColor = ScoreWhite,
-                        focusedBorderColor = ScoreInk,
-                        unfocusedBorderColor = ScoreBorder,
-                        focusedTextColor = ScoreInk,
-                        unfocusedTextColor = ScoreInk,
-                        cursorColor = ScoreInk
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "EXIF Capture Date",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = ScoreInk
-                    )
-                    Text(
-                        text = "Shows photo date inside Polaroid border",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ScoreMuted
-                    )
-                }
-                Switch(
-                    checked = config.showExifDate,
-                    onCheckedChange = onShowExifDateChanged,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = ScoreInk,
-                        checkedTrackColor = ScoreLime,
-                        uncheckedThumbColor = ScoreWhite,
-                        uncheckedTrackColor = Color(0xFFD0D0D6),
-                        uncheckedBorderColor = ScoreBorder
-                    )
-                )
-            }
         }
     }
 }
@@ -393,7 +281,7 @@ private fun PhotoThumbnailTile(
                 )
             }
             Text(
-                text = String.format("%02d", index + 1),
+                text = (index + 1).toString(),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = ScoreWhite

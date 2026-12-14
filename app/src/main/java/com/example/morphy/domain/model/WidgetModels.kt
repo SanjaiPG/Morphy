@@ -4,6 +4,7 @@ enum class TransitionEffect(
     val displayName: String,
     val subtitle: String
 ) {
+    PHOTO("Photo", "Still photo"),
     GRID_REVEAL("Grid Reveal", "Organic BFS cluster tile flood"),
     NESTED_ZOOM_BLUR("Zoom Blur", "Nested zoom-through radial blur"),
     JIGSAW_DUOTONE("Jigsaw Duotone", "Interlocking puzzle & palette shift")
@@ -11,8 +12,7 @@ enum class TransitionEffect(
 
 enum class FrameStyle(val displayName: String) {
     FULL_BLEED("Full"),
-    ROUNDED_SQUIRCLE("Squircle"),
-    POLAROID("Polaroid")
+    ROUNDED_SQUIRCLE("Rounded")
 }
 
 enum class PhotoFilter(val displayName: String) {
@@ -27,31 +27,27 @@ enum class RefreshInterval(
     val shortLabel: String,
     val flipIntervalMs: Int,
     val transitionFrames: Int,
-    val holdFrames: Int,
     val minutes: Long
 ) {
     FAST(
         displayName = "Fast (2s)",
         shortLabel = "2s",
-        flipIntervalMs = 75,
+        flipIntervalMs = 182,
         transitionFrames = 11,
-        holdFrames = 15,
         minutes = 15L
     ),
     BALANCED(
         displayName = "Balanced (3s)",
         shortLabel = "3s",
-        flipIntervalMs = 95,
+        flipIntervalMs = 273,
         transitionFrames = 11,
-        holdFrames = 19,
         minutes = 15L
     ),
     RELAXED(
         displayName = "Relaxed (4s)",
         shortLabel = "4s",
-        flipIntervalMs = 120,
+        flipIntervalMs = 400,
         transitionFrames = 10,
-        holdFrames = 22,
         minutes = 15L
     )
 }
@@ -60,7 +56,6 @@ data class GalleryAlbum(
     val bucketId: Long,
     val name: String,
     val coverUri: String,
-    val photoUris: List<String>,
     val photoCount: Int
 )
 
@@ -68,12 +63,12 @@ data class WidgetConfig(
     val widgetId: Int,
     val photoUris: List<String> = emptyList(),
     val albumName: String = "",
+    val bucketId: Long? = null,
     val currentIndex: Int = 0,
-    val effect: TransitionEffect = TransitionEffect.GRID_REVEAL,
+    val effect: TransitionEffect = TransitionEffect.PHOTO,
     val frameStyle: FrameStyle = FrameStyle.ROUNDED_SQUIRCLE,
     val photoFilter: PhotoFilter = PhotoFilter.ORIGINAL,
-    val captionText: String = "",
-    val showExifDate: Boolean = true,
+
     val interval: RefreshInterval = RefreshInterval.BALANCED
 ) {
     companion object {

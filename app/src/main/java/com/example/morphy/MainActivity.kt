@@ -25,21 +25,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
-import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -74,12 +68,10 @@ import com.example.morphy.ui.components.AlbumConfigSection
 import com.example.morphy.ui.components.GalleryAlbumBrowserContent
 import com.example.morphy.ui.components.ScoreCard
 import com.example.morphy.ui.components.ScoreFloatingNavBar
-import com.example.morphy.ui.components.ScoreLimeBadge
 import com.example.morphy.ui.components.ScoreNavTab
 import com.example.morphy.ui.components.TransitionPreviewCard
 import com.example.morphy.ui.theme.MorphyTheme
 import com.example.morphy.ui.theme.ScoreBorder
-import com.example.morphy.ui.theme.ScoreCrimson
 import com.example.morphy.ui.theme.ScoreInk
 import com.example.morphy.ui.theme.ScoreMuted
 import com.example.morphy.ui.theme.ScoreSurface
@@ -90,7 +82,14 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_Morphy)
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            splashScreen.setOnExitAnimationListener { splash ->
+                splash.animate().alpha(0f).scaleX(1.04f).scaleY(1.04f).setDuration(180)
+                    .withEndAction { splash.remove() }.start()
+            }
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
@@ -109,7 +108,6 @@ class MainActivity : ComponentActivity() {
 private fun MorphyStudioScreen(repo: WidgetPreferencesRepository) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     val studioConfig by repo.observeStudioConfig().collectAsState(
@@ -145,12 +143,12 @@ private fun MorphyStudioScreen(repo: WidgetPreferencesRepository) {
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
+    val scrollState = androidx.compose.runtime.key(selectedTab) { rememberScrollState() }
     var replayTrigger by remember { mutableIntStateOf(0) }
 
     fun updateStudio(transform: (WidgetConfig) -> WidgetConfig) {
-        val updated = transform(studioConfig)
         scope.launch {
-            repo.saveStudioConfig(updated)
+            repo.updateStudioConfig(transform)
         }
     }
 
@@ -217,99 +215,12 @@ private fun MorphyStudioScreen(repo: WidgetPreferencesRepository) {
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Score Screen 1-inspired Top Bar: Search/Status pill + Widget Basket badge button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(CircleShape)
-                        .background(ScoreSurface)
-                        .border(1.dp, ScoreBorder, CircleShape)
-                        .clickable {
-                            selectedTab = if (selectedTab == 1) 0 else 1
-                        }
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesomeMotion,
-                            contentDescription = null,
-                            tint = ScoreInk,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = when {
-                                studioConfig.albumName.isNotBlank() ->
-                                    "MORPHY • ${studioConfig.albumName}"
-                                studioConfig.photoUris.isNotEmpty() ->
-                                    "MORPHY • ${studioConfig.photoUris.size} Photos"
-                                else ->
-                                    "MORPHY STUDIO"
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Black,
-                            color = ScoreInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Text(
-                        text = if (selectedTab == 1) "STUDIO" else "ALBUMS",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ScoreMuted
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(ScoreSurface)
-                        .border(1.dp, ScoreBorder, RoundedCornerShape(14.dp))
-                        .clickable { selectedTab = 2 },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Widgets,
-                        contentDescription = "Placed widgets",
-                        tint = ScoreInk,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    if (activeProviderIds.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(ScoreCrimson),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "${activeProviderIds.size}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Black,
-                                color = ScoreWhite
-                            )
-                        }
-                    }
-                }
-            }
-
+            Text(listOf("Photo studio", "Albums", "Widgets")[selectedTab],
+                style = MaterialTheme.typography.headlineLarge,
+                modifier = Modifier.padding(top = 12.dp), color = ScoreInk)
             when (selectedTab) {
                 0 -> {
-                    // STUDIO TAB (Screen 3 Hero + Queue + Pin Split Bar)
+
                     TransitionPreviewCard(
                         config = studioConfig,
                         replayTrigger = replayTrigger,
@@ -328,109 +239,34 @@ private fun MorphyStudioScreen(repo: WidgetPreferencesRepository) {
                         onPhotosChanged = { uris, albumName ->
                             updateStudio {
                                 it.copy(
-                                    photoUris = uris,
+                                    bucketId = null, photoUris = uris,
                                     albumName = albumName,
                                     currentIndex = 0
                                 )
                             }
-                        },
-                        onCaptionChanged = { caption -> updateStudio { it.copy(captionText = caption) } },
-                        onShowExifDateChanged = { showDate -> updateStudio { it.copy(showExifDate = showDate) } }
+                        }
                     )
 
-                    // Screen 3 Split Bottom Action Row (REPLAY + PIN TO HOME)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(0.38f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(ScoreWhite)
-                                .border(1.dp, ScoreBorder, RoundedCornerShape(14.dp))
-                                .clickable {
-                                    replayTrigger++
-                                    scope.launch { scrollState.animateScrollTo(0) }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PlayCircle,
-                                    contentDescription = null,
-                                    tint = ScoreInk,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "REPLAY",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Black,
-                                    color = ScoreInk
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .weight(0.62f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(ScoreInk)
-                                .clickable { requestPinWidget() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.AddToHomeScreen,
-                                    contentDescription = null,
-                                    tint = ScoreWhite,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "PIN WIDGET",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Black,
-                                    color = ScoreWhite
-                                )
-                            }
-                        }
+                    androidx.compose.material3.Button(onClick = ::requestPinWidget, modifier = Modifier.fillMaxWidth()) {
+                        Text("Add to home screen")
                     }
                 }
-
                 1 -> {
-                    // ALBUMS TAB (Screen 2 "CATEGORY" style whole-album picker)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "GALLERY ALBUMS",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = ScoreInk
-                        )
-                        Text(
-                            text = "Tap any album to load every photo from that folder into your widget.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ScoreMuted
-                        )
-                    }
-
                     GalleryAlbumBrowserContent(
-                        selectedAlbumName = studioConfig.albumName,
+                        selectedBucketId = studioConfig.bucketId,
                         onAlbumSelected = { album ->
                             updateStudio {
                                 it.copy(
-                                    photoUris = album.photoUris,
+                                    bucketId = album.bucketId,
+                                    photoUris = emptyList(),
                                     albumName = album.name,
                                     currentIndex = 0
                                 )
                             }
                             selectedTab = 0
                             scope.launch {
-                                scrollState.animateScrollTo(0)
                                 snackbarHostState.showSnackbar(
-                                    "Loaded \"${album.name}\" (${album.photoUris.size} photos)"
+                                    "Loaded \"${album.name}\" (${album.photoCount} photos)"
                                 )
                             }
                         }
@@ -438,27 +274,13 @@ private fun MorphyStudioScreen(repo: WidgetPreferencesRepository) {
                 }
 
                 2 -> {
-                    // WIDGETS TAB (Screen 4 "BASKET" style placed widgets + summary)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "HOME WIDGETS",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = ScoreInk
-                        )
-                        Text(
-                            text = "Manage active widgets cycling continuously on your home screen.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ScoreMuted
-                        )
-                    }
-
                     if (activeProviderIds.isEmpty()) {
                         ScoreCard {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(
-                                    text = "NO ACTIVE WIDGETS YET",
+                                    text = "No active widgets yet",
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.Medium,
                                     color = ScoreInk
                                 )
                                 Text(
@@ -476,9 +298,9 @@ private fun MorphyStudioScreen(repo: WidgetPreferencesRepository) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "PIN WIDGET TO HOME SCREEN",
+                                        text = "Pin widget to home screen",
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Black,
+                                        fontWeight = FontWeight.Medium,
                                         color = ScoreWhite
                                     )
                                 }
@@ -528,12 +350,12 @@ private fun MorphyStudioScreen(repo: WidgetPreferencesRepository) {
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
-                                                text = "WIDGET #$widgetId",
+                                                text = "Widget $widgetId",
                                                 style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Black,
+                                                fontWeight = FontWeight.Medium,
                                                 color = ScoreInk
                                             )
-                                            ScoreLimeBadge(text = widgetCfg?.interval?.shortLabel ?: "3S")
+
                                         }
                                         Text(
                                             text = if (widgetCfg != null) {
@@ -608,53 +430,10 @@ private fun MorphyStudioScreen(repo: WidgetPreferencesRepository) {
                             }
                         }
 
-                        // Screen 4 Summary Breakdown + CTA
-                        ScoreCard(backgroundColor = ScoreSurface) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("Active Widgets", style = MaterialTheme.typography.bodySmall, color = ScoreMuted)
-                                    Text("${activeProviderIds.size}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = ScoreInk)
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("Default Studio Effect", style = MaterialTheme.typography.bodySmall, color = ScoreMuted)
-                                    Text(studioConfig.effect.displayName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = ScoreInk)
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("Continuous Mode", style = MaterialTheme.typography.bodySmall, color = ScoreMuted)
-                                    Text("ENABLED", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Black, color = com.example.morphy.ui.theme.ScoreLimeDark)
-                                }
-                                HorizontalDivider(thickness = 1.dp, color = ScoreBorder)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(ScoreInk)
-                                        .clickable { requestPinWidget() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "ADD ANOTHER WIDGET",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Black,
-                                        color = ScoreWhite
-                                    )
-                                }
-                            }
-                        }
+                        androidx.compose.material3.OutlinedButton(onClick = ::requestPinWidget) { Text("Add widget") }
                     }
                 }
             }
-
             Spacer(Modifier.height(18.dp))
         }
     }

@@ -15,6 +15,7 @@ object WidgetScheduler {
 
     const val DIRECTION_PREV = -1
     const val DIRECTION_NONE = 0
+    const val DIRECTION_BATCH = 3
     const val DIRECTION_NEXT = 1
 
     private fun periodicWorkName(widgetId: Int) = "morphy_periodic_$widgetId"
@@ -27,16 +28,14 @@ object WidgetScheduler {
         photoCount: Int = WidgetConfig.SAMPLE_URIS.size
     ) {
         val wm = WorkManager.getInstance(context.applicationContext)
-        // ViewFlipper already cycles continuously on-screen for <= 3 photos.
-        // For larger albums (> 3 photos), rotate the active 3-photo window periodically.
-        if (photoCount <= WidgetConfig.MAX_FLIPPER_LOOP_PHOTOS) {
+        if (photoCount < 2) {
             wm.cancelUniqueWork(periodicWorkName(widgetId))
             return
         }
 
         val inputData = Data.Builder()
             .putInt(TransitionBurstWorker.KEY_WIDGET_ID, widgetId)
-            .putInt(TransitionBurstWorker.KEY_DIRECTION, DIRECTION_NEXT)
+            .putInt(TransitionBurstWorker.KEY_DIRECTION, DIRECTION_BATCH)
             .putBoolean(TransitionBurstWorker.KEY_STATIC_ONLY, false)
             .build()
 

@@ -31,7 +31,7 @@ class RendererLogicTest {
         for (pace in RefreshInterval.entries) {
             assertTrue("flipIntervalMs must be positive", pace.flipIntervalMs > 0)
             assertTrue("transitionFrames must be positive", pace.transitionFrames > 0)
-            assertTrue("holdFrames must be positive", pace.holdFrames > 0)
+            assertTrue("cycle matches the displayed pace", kotlin.math.abs(pace.flipIntervalMs * pace.transitionFrames - pace.shortLabel.removeSuffix("s").toInt() * 1000) < 20)
             assertTrue("batch rotation minutes >= 15", pace.minutes >= 15L)
         }
         assertEquals(RefreshInterval.BALANCED, WidgetConfig(widgetId = 1).interval)

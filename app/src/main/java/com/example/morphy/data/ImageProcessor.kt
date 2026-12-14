@@ -15,13 +15,12 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.graphics.withSave
 import androidx.exifinterface.media.ExifInterface
-import coil.ImageLoader
+import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import coil.size.Scale
@@ -29,17 +28,13 @@ import com.example.morphy.domain.model.FrameStyle
 import com.example.morphy.domain.model.PhotoFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
 class ImageProcessor(context: Context) {
 
     private val appContext = context.applicationContext
-    private val imageLoader = ImageLoader.Builder(appContext)
-        .allowHardware(false)
-        .build()
+    private val imageLoader = appContext.imageLoader
 
     fun resolveWidgetDimensions(options: Bundle?): Pair<Int, Int> {
         return resolveConstrainedDimensions(options, MIN_WIDGET_SIZE, MAX_WIDGET_SIZE, DEFAULT_WIDGET_SIZE)
@@ -57,8 +52,11 @@ class ImageProcessor(context: Context) {
     ): Pair<Int, Int> {
         if (options == null) return defaultSize to defaultSize
         val density = appContext.resources.displayMetrics.density
-        val maxWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
-        val maxHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        val landscape = appContext.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val widthOption = if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
+        val heightOption = if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+        val maxWidthDp = options.getInt(widthOption, 0)
+        val maxHeightDp = options.getInt(heightOption, 0)
         if (maxWidthDp <= 0 || maxHeightDp <= 0) {
             return defaultSize to defaultSize
         }
@@ -66,8 +64,8 @@ class ImageProcessor(context: Context) {
         val rawHeightPx = (maxHeightDp * density).toInt()
         val maxDim = max(rawWidthPx, rawHeightPx).coerceIn(minSize, maxSize)
         val scale = maxDim.toFloat() / max(rawWidthPx, rawHeightPx).coerceAtLeast(1)
-        val targetW = (rawWidthPx * scale).toInt().coerceIn(minSize, maxSize)
-        val targetH = (rawHeightPx * scale).toInt().coerceIn(minSize, maxSize)
+        val targetW = (rawWidthPx * scale).toInt().coerceIn(1, maxSize)
+        val targetH = (rawHeightPx * scale).toInt().coerceIn(1, maxSize)
         return targetW to targetH
     }
 
@@ -76,20 +74,15 @@ class ImageProcessor(context: Context) {
         targetWidth: Int,
         targetHeight: Int,
         frameStyle: FrameStyle,
-        photoFilter: PhotoFilter,
-        captionText: String,
-        showExifDate: Boolean
+        photoFilter: PhotoFilter
     ): Bitmap = withContext(Dispatchers.IO) {
         val rawBitmap = loadSourceBitmap(uriString, targetWidth, targetHeight)
-        val exifDate = if (showExifDate) readExifDate(uriString) else null
         val framed = applyFrameAndFilter(
             source = rawBitmap,
             targetWidth = targetWidth,
             targetHeight = targetHeight,
             frameStyle = frameStyle,
-            photoFilter = photoFilter,
-            captionText = captionText,
-            exifDate = exifDate
+            photoFilter = photoFilter
         )
         if (rawBitmap !== framed && !rawBitmap.isRecycled) {
             rawBitmap.recycle()
@@ -111,6 +104,7 @@ class ImageProcessor(context: Context) {
             .data(uri)
             .size(targetWidth, targetHeight)
             .scale(Scale.FILL)
+            .diskCachePolicy(coil.request.CachePolicy.DISABLED)
             .allowHardware(false)
             .build()
 
@@ -193,36 +187,12 @@ class ImageProcessor(context: Context) {
         }.getOrDefault(0f)
     }
 
-    private fun readExifDate(uriString: String): String? {
-        if (uriString.startsWith("sample://")) {
-            return when (uriString) {
-                "sample://aurora" -> "Oct 14, 2025"
-                "sample://sunset" -> "Nov 02, 2025"
-                else -> "Dec 09, 2025"
-            }
-        }
-        return runCatching {
-            val uri = Uri.parse(uriString)
-            appContext.contentResolver.openInputStream(uri)?.use { stream ->
-                val exif = ExifInterface(stream)
-                val rawDate = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
-                    ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
-                    ?: return@use null
-                val parser = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US)
-                val parsed = parser.parse(rawDate) ?: return@use null
-                SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(parsed)
-            }
-        }.getOrNull()
-    }
-
     private fun applyFrameAndFilter(
         source: Bitmap,
         targetWidth: Int,
         targetHeight: Int,
         frameStyle: FrameStyle,
-        photoFilter: PhotoFilter,
-        captionText: String,
-        exifDate: String?
+        photoFilter: PhotoFilter
     ): Bitmap {
         val output = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
@@ -273,102 +243,6 @@ class ImageProcessor(context: Context) {
                 )
             }
 
-            FrameStyle.POLAROID -> {
-                val minDim = min(targetWidth, targetHeight).toFloat()
-                val outerRadius = minDim * 0.045f
-                val cardRect = RectF(0f, 0f, targetWidth.toFloat(), targetHeight.toFloat())
-                val cardPath = Path().apply {
-                    addRoundRect(cardRect, outerRadius, outerRadius, Path.Direction.CW)
-                }
-                canvas.withSave {
-                    clipPath(cardPath)
-                    val paperPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(250, 248, 243)
-                    }
-                    drawRect(cardRect, paperPaint)
-
-                    val sideMargin = targetWidth * 0.068f
-                    val topMargin = targetHeight * 0.068f
-                    val bottomMargin = targetHeight * 0.21f
-                    val photoRect = RectF(
-                        sideMargin,
-                        topMargin,
-                        targetWidth - sideMargin,
-                        targetHeight - bottomMargin
-                    )
-                    drawCenterCroppedBitmap(
-                        canvas = this,
-                        source = source,
-                        destRect = photoRect,
-                        paint = filterPaint
-                    )
-
-                    val innerStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.STROKE
-                        strokeWidth = max(1.5f, minDim * 0.003f)
-                        color = Color.argb(32, 30, 30, 30)
-                    }
-                    drawRect(photoRect, innerStroke)
-
-                    // Caption & EXIF date inside the bottom chin
-                    val chinTop = photoRect.bottom
-                    val chinHeight = targetHeight - chinTop
-                    val cleanCaption = captionText.trim()
-                    val cleanDate = exifDate?.trim().orEmpty()
-
-                    val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(42, 40, 38)
-                        textAlign = Paint.Align.CENTER
-                        typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-                        textSize = (chinHeight * 0.30f).coerceIn(14f, 34f)
-                    }
-                    val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(118, 114, 108)
-                        textAlign = Paint.Align.CENTER
-                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                        letterSpacing = 0.06f
-                        textSize = (chinHeight * 0.19f).coerceIn(11f, 22f)
-                    }
-
-                    val centerX = targetWidth * 0.5f
-                    when {
-                        cleanCaption.isNotEmpty() && cleanDate.isNotEmpty() -> {
-                            val clippedCaption = ellipsize(cleanCaption, captionPaint, photoRect.width())
-                            drawText(
-                                clippedCaption,
-                                centerX,
-                                chinTop + chinHeight * 0.45f,
-                                captionPaint
-                            )
-                            drawText(
-                                cleanDate,
-                                centerX,
-                                chinTop + chinHeight * 0.76f,
-                                datePaint
-                            )
-                        }
-
-                        cleanCaption.isNotEmpty() -> {
-                            val clippedCaption = ellipsize(cleanCaption, captionPaint, photoRect.width())
-                            drawText(
-                                clippedCaption,
-                                centerX,
-                                chinTop + chinHeight * 0.58f,
-                                captionPaint
-                            )
-                        }
-
-                        cleanDate.isNotEmpty() -> {
-                            drawText(
-                                cleanDate,
-                                centerX,
-                                chinTop + chinHeight * 0.58f,
-                                datePaint
-                            )
-                        }
-                    }
-                }
-            }
         }
         return output
     }
@@ -396,15 +270,6 @@ class ImageProcessor(context: Context) {
             clipRect(destRect)
             drawBitmap(source, matrix, paint)
         }
-    }
-
-    private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
-        if (paint.measureText(text) <= maxWidth) return text
-        var end = text.length
-        while (end > 1 && paint.measureText(text.substring(0, end) + "…") > maxWidth) {
-            end--
-        }
-        return text.substring(0, end).trimEnd() + "…"
     }
 
     private fun createColorFilter(photoFilter: PhotoFilter): ColorMatrixColorFilter? {

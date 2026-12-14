@@ -15,11 +15,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +31,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -48,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -91,7 +88,7 @@ fun ScoreSectionLabel(
     modifier: Modifier = Modifier
 ) {
     Text(
-        text = text.uppercase(),
+        text = text,
         style = MaterialTheme.typography.labelMedium,
         color = ScoreMuted,
         fontWeight = FontWeight.Bold,
@@ -112,9 +109,9 @@ fun ScoreLimeBadge(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = text.uppercase(),
+            text = text,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Medium,
             color = ScoreInk
         )
     }
@@ -170,7 +167,7 @@ fun <T> ScorePillSelector(
                     Text(
                         text = itemLabel(item),
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.SemiBold,
                         color = textColor
                     )
                 }
@@ -186,79 +183,15 @@ fun ScoreCategoryAlbumCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(ScoreSurface)
-            .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (isSelected) ScoreInk else ScoreBorder,
-                shape = shape
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = album.name,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = ScoreInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "${album.photoCount} photos",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ScoreMuted
-                )
-                if (isSelected) {
-                    ScoreLimeBadge(text = "Active")
-                }
-            }
+    Row(modifier = modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        AsyncImage(model = Uri.parse(album.coverUri), contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)))
+        Column(Modifier.weight(1f)) {
+            Text(album.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${album.photoCount} photos", style = MaterialTheme.typography.bodyMedium, color = ScoreMuted)
         }
-
-        Box(
-            modifier = Modifier
-                .size(84.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(ScoreWhite)
-                .border(1.dp, ScoreBorder, RoundedCornerShape(16.dp))
-        ) {
-            AsyncImage(
-                model = Uri.parse(album.coverUri),
-                contentDescription = album.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            if (isSelected) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = "Selected album",
-                    tint = ScoreLime,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(ScoreInk)
-                )
-            }
-        }
+        if (isSelected) Icon(Icons.Rounded.CheckCircle, "Selected album", tint = ScoreInk)
     }
 }
 
@@ -274,60 +207,17 @@ fun ScoreFloatingNavBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            modifier = Modifier
-                .shadow(elevation = 14.dp, shape = CircleShape)
-                .clip(CircleShape)
-                .background(ScoreInk)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tabs.forEachIndexed { index, tab ->
-                val selected = index == selectedIndex
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (selected) ScoreWhite else Color.Transparent)
-                        .clickable { onSelect(index) }
-                        .padding(
-                            horizontal = if (selected) 16.dp else 14.dp,
-                            vertical = 10.dp
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.label,
-                        tint = if (selected) ScoreInk else ScoreWhite,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    if (selected) {
-                        Spacer(Modifier.width(7.dp))
-                        Text(
-                            text = tab.label.uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Black,
-                            color = ScoreInk
-                        )
-                    }
-                }
-            }
+    androidx.compose.material3.NavigationBar(modifier = modifier, containerColor = ScoreSurface) {
+        tabs.forEachIndexed { index, tab ->
+            NavigationBarItem(selected = index == selectedIndex,
+                onClick = { onSelect(index) }, icon = { Icon(tab.icon, null) }, label = { Text(tab.label) })
         }
     }
 }
 
 @Composable
 fun GalleryAlbumBrowserContent(
-    selectedAlbumName: String,
+    selectedBucketId: Long?,
     onAlbumSelected: (GalleryAlbum) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -362,6 +252,12 @@ fun GalleryAlbumBrowserContent(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (hasAccess && android.os.Build.VERSION.SDK_INT >= 34 &&
+            context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            androidx.compose.material3.TextButton(onClick = { permissionLauncher.launch(GalleryAlbumRepository.requiredMediaPermissions()) }) {
+                Text("Manage photo access")
+            }
+        }
         if (!hasAccess) {
             ScoreCard(backgroundColor = ScoreSurface) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -384,9 +280,9 @@ fun GalleryAlbumBrowserContent(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "ACCESS GALLERY ALBUMS",
+                                text = "Access gallery albums",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Medium,
                                 color = ScoreInk
                             )
                             Text(
@@ -409,9 +305,9 @@ fun GalleryAlbumBrowserContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "ALLOW GALLERY ACCESS",
+                            text = "Allow gallery access",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Medium,
                             color = ScoreWhite
                         )
                     }
@@ -447,7 +343,7 @@ fun GalleryAlbumBrowserContent(
             albums.forEach { album ->
                 ScoreCategoryAlbumCard(
                     album = album,
-                    isSelected = selectedAlbumName.isNotEmpty() && selectedAlbumName == album.name,
+                    isSelected = selectedBucketId == album.bucketId,
                     onClick = { onAlbumSelected(album) }
                 )
             }
@@ -458,7 +354,7 @@ fun GalleryAlbumBrowserContent(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryAlbumPickerSheet(
-    selectedAlbumName: String,
+    selectedBucketId: Long?,
     onDismiss: () -> Unit,
     onAlbumSelected: (GalleryAlbum) -> Unit
 ) {
@@ -500,9 +396,9 @@ fun GalleryAlbumPickerSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "SELECT GALLERY ALBUM",
+                text = "Select gallery album",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Medium,
                 color = ScoreInk
             )
             Text(
@@ -511,7 +407,13 @@ fun GalleryAlbumPickerSheet(
                 color = ScoreMuted
             )
 
-            if (!hasAccess) {
+            if (hasAccess && android.os.Build.VERSION.SDK_INT >= 34 &&
+            context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            androidx.compose.material3.TextButton(onClick = { permissionLauncher.launch(GalleryAlbumRepository.requiredMediaPermissions()) }) {
+                Text("Manage photo access")
+            }
+        }
+        if (!hasAccess) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -524,9 +426,9 @@ fun GalleryAlbumPickerSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "ALLOW GALLERY ACCESS",
+                        text = "Allow gallery access",
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Medium,
                         color = ScoreWhite
                     )
                 }
@@ -546,7 +448,7 @@ fun GalleryAlbumPickerSheet(
                     items(albums, key = { it.bucketId }) { album ->
                         ScoreCategoryAlbumCard(
                             album = album,
-                            isSelected = selectedAlbumName == album.name,
+                            isSelected = selectedBucketId == album.bucketId,
                             onClick = {
                                 onAlbumSelected(album)
                                 onDismiss()

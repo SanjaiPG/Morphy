@@ -24,7 +24,7 @@ private val Context.morphyDataStore: DataStore<Preferences> by preferencesDataSt
     name = "morphy_widget_preferences"
 )
 
-class WidgetPreferencesRepository private constructor(context: Context) {
+class WidgetPreferencesRepository private constructor(private val context: Context) {
 
     private val dataStore = context.applicationContext.morphyDataStore
 
@@ -36,17 +36,22 @@ class WidgetPreferencesRepository private constructor(context: Context) {
         }
     }
 
+    private suspend fun resolveAlbum(config: WidgetConfig): WidgetConfig {
+        val bucket = config.bucketId ?: return config
+        return config.copy(photoUris = GalleryAlbumRepository.albumPhotos(context, bucket))
+    }
+
     fun observeWidgetConfig(widgetId: Int): Flow<WidgetConfig?> {
         val key = widgetKey(widgetId)
         return safePrefsFlow.map { prefs ->
-            prefs[key]?.let { decodeConfig(it, widgetId) }
+            prefs[key]?.let { decodeConfig(it, widgetId) }?.let { resolveAlbum(it) }
         }
     }
 
     suspend fun getWidgetConfig(widgetId: Int): WidgetConfig? {
         val key = widgetKey(widgetId)
         val prefs = safePrefsFlow.first()
-        return prefs[key]?.let { decodeConfig(it, widgetId) }
+        return prefs[key]?.let { decodeConfig(it, widgetId) }?.let { resolveAlbum(it) }
     }
 
     suspend fun saveWidgetConfig(config: WidgetConfig) {
@@ -60,7 +65,7 @@ class WidgetPreferencesRepository private constructor(context: Context) {
         val key = widgetKey(widgetId)
         dataStore.edit { prefs ->
             val current = prefs[key]?.let { decodeConfig(it, widgetId) } ?: return@edit
-            val safeIndex = if (current.photoUris.isEmpty()) {
+            val safeIndex = if (current.bucketId != null) newIndex else if (current.photoUris.isEmpty()) {
                 0
             } else {
                 ((newIndex % current.photoUris.size) + current.photoUris.size) % current.photoUris.size
@@ -88,31 +93,31 @@ class WidgetPreferencesRepository private constructor(context: Context) {
 
     fun observeStudioConfig(): Flow<WidgetConfig> {
         return safePrefsFlow.map { prefs ->
-            prefs[STUDIO_KEY]?.let { decodeConfig(it, WidgetConfig.STUDIO_DEFAULT_WIDGET_ID) }
+            prefs[STUDIO_KEY]?.let { decodeConfig(it, WidgetConfig.STUDIO_DEFAULT_WIDGET_ID) }?.let { resolveAlbum(it) }
                 ?: defaultStudioConfig()
         }
     }
 
     suspend fun getStudioConfig(): WidgetConfig {
         val prefs = safePrefsFlow.first()
-        return prefs[STUDIO_KEY]?.let { decodeConfig(it, WidgetConfig.STUDIO_DEFAULT_WIDGET_ID) }
+        return prefs[STUDIO_KEY]?.let { decodeConfig(it, WidgetConfig.STUDIO_DEFAULT_WIDGET_ID) }?.let { resolveAlbum(it) }
             ?: defaultStudioConfig()
     }
 
-    suspend fun saveStudioConfig(config: WidgetConfig) {
+    suspend fun updateStudioConfig(transform: (WidgetConfig) -> WidgetConfig) {
         dataStore.edit { prefs ->
-            prefs[STUDIO_KEY] = encodeConfig(
-                config.copy(widgetId = WidgetConfig.STUDIO_DEFAULT_WIDGET_ID)
-            )
+            val current = prefs[STUDIO_KEY]?.let { decodeConfig(it, WidgetConfig.STUDIO_DEFAULT_WIDGET_ID) }
+                ?: defaultStudioConfig()
+            prefs[STUDIO_KEY] = encodeConfig(transform(current))
         }
     }
 
-    private fun extractAllConfigs(prefs: Preferences): List<WidgetConfig> {
+    private suspend fun extractAllConfigs(prefs: Preferences): List<WidgetConfig> {
         return prefs.asMap().entries.mapNotNull { (key, value) ->
             val name = key.name
             if (name.startsWith(WIDGET_KEY_PREFIX) && value is String) {
                 val id = name.removePrefix(WIDGET_KEY_PREFIX).toIntOrNull() ?: return@mapNotNull null
-                decodeConfig(value, id)
+                decodeConfig(value, id)?.let { resolveAlbum(it) }
             } else {
                 null
             }
@@ -122,14 +127,14 @@ class WidgetPreferencesRepository private constructor(context: Context) {
     private fun encodeConfig(config: WidgetConfig): String {
         val json = JSONObject().apply {
             put("widgetId", config.widgetId)
-            put("photoUris", JSONArray(config.photoUris))
+            if (config.bucketId == null) put("photoUris", JSONArray(config.photoUris))
+            config.bucketId?.let { put("bucketId", it) }
             put("albumName", config.albumName)
             put("currentIndex", config.currentIndex)
             put("effect", config.effect.name)
             put("frameStyle", config.frameStyle.name)
             put("photoFilter", config.photoFilter.name)
-            put("captionText", config.captionText)
-            put("showExifDate", config.showExifDate)
+
             put("interval", config.interval.name)
         }
         return json.toString()
@@ -150,13 +155,13 @@ class WidgetPreferencesRepository private constructor(context: Context) {
             WidgetConfig(
                 widgetId = json.optInt("widgetId", fallbackWidgetId),
                 photoUris = uris,
+                bucketId = if (json.has("bucketId")) json.getLong("bucketId") else null,
                 albumName = json.optString("albumName", ""),
                 currentIndex = json.optInt("currentIndex", 0),
                 effect = enumOrDefault(json.optString("effect"), TransitionEffect.GRID_REVEAL),
                 frameStyle = enumOrDefault(json.optString("frameStyle"), FrameStyle.ROUNDED_SQUIRCLE),
                 photoFilter = enumOrDefault(json.optString("photoFilter"), PhotoFilter.ORIGINAL),
-                captionText = json.optString("captionText", ""),
-                showExifDate = json.optBoolean("showExifDate", true),
+
                 interval = enumOrDefault(json.optString("interval"), RefreshInterval.BALANCED)
             )
         }.getOrNull()
@@ -172,11 +177,10 @@ class WidgetPreferencesRepository private constructor(context: Context) {
             photoUris = emptyList(),
             albumName = "",
             currentIndex = 0,
-            effect = TransitionEffect.GRID_REVEAL,
+            effect = TransitionEffect.PHOTO,
             frameStyle = FrameStyle.ROUNDED_SQUIRCLE,
             photoFilter = PhotoFilter.ORIGINAL,
-            captionText = "Golden Hour",
-            showExifDate = true,
+
             interval = RefreshInterval.BALANCED
         )
     }
