@@ -3,6 +3,7 @@ package com.example.morphy.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.PowerManager
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.morphy.data.ImageProcessor
@@ -15,12 +16,16 @@ class TransitionBurstWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        val direction = inputData.getInt(KEY_DIRECTION, WidgetScheduler.DIRECTION_NEXT)
+        if (direction == WidgetScheduler.DIRECTION_BATCH &&
+            !applicationContext.getSystemService(PowerManager::class.java).isInteractive) {
+            return Result.success()
+        }
         val widgetId = inputData.getInt(KEY_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             return Result.failure()
         }
 
-        val direction = inputData.getInt(KEY_DIRECTION, WidgetScheduler.DIRECTION_NEXT)
         val staticOnly = inputData.getBoolean(KEY_STATIC_ONLY, false)
 
         val repo = WidgetPreferencesRepository.getInstance(applicationContext)
@@ -31,7 +36,7 @@ class TransitionBurstWorker(
             fallback
         }
 
-        val uris = config.photoUris.ifEmpty { WidgetConfig.SAMPLE_URIS }
+        val uris = config.orderedPhotos().ifEmpty { WidgetConfig.SAMPLE_URIS }
         if (config.bucketId != null && config.photoUris.isEmpty()) {
             val manager = AppWidgetManager.getInstance(applicationContext)
             manager.updateAppWidget(widgetId, MorphyWidgetProvider.buildStaticRemoteViews(applicationContext, widgetId, null))

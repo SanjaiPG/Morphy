@@ -32,22 +32,22 @@ enum class RefreshInterval(
     FAST(
         displayName = "Fast (2s)",
         shortLabel = "2s",
-        flipIntervalMs = 182,
-        transitionFrames = 11,
+        flipIntervalMs = 40,
+        transitionFrames = 50,
         minutes = 15L
     ),
     BALANCED(
         displayName = "Balanced (3s)",
         shortLabel = "3s",
-        flipIntervalMs = 273,
-        transitionFrames = 11,
+        flipIntervalMs = 40,
+        transitionFrames = 75,
         minutes = 15L
     ),
     RELAXED(
         displayName = "Relaxed (4s)",
         shortLabel = "4s",
-        flipIntervalMs = 400,
-        transitionFrames = 10,
+        flipIntervalMs = 40,
+        transitionFrames = 100,
         minutes = 15L
     )
 }
@@ -65,12 +65,15 @@ data class WidgetConfig(
     val albumName: String = "",
     val bucketId: Long? = null,
     val currentIndex: Int = 0,
+    val shufflePhotos: Boolean = false,
     val effect: TransitionEffect = TransitionEffect.PHOTO,
     val frameStyle: FrameStyle = FrameStyle.ROUNDED_SQUIRCLE,
     val photoFilter: PhotoFilter = PhotoFilter.ORIGINAL,
 
     val interval: RefreshInterval = RefreshInterval.BALANCED
 ) {
+    fun orderedPhotos(): List<String> = if (shufflePhotos) photoUris.shuffled(kotlin.random.Random(widgetId.toLong() * 31 + (bucketId ?: 0L))) else photoUris
+
     companion object {
         const val STUDIO_DEFAULT_WIDGET_ID = -1
         const val MAX_FLIPPER_LOOP_PHOTOS = 3

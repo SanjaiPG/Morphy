@@ -67,6 +67,7 @@ fun TransitionPreviewCard(
     onFrameStyleChange: (FrameStyle) -> Unit,
     onPhotoFilterChange: (PhotoFilter) -> Unit,
     onIntervalChange: (RefreshInterval) -> Unit,
+    onShuffleChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -77,8 +78,8 @@ fun TransitionPreviewCard(
     val density = LocalDensity.current.density
     val processor = remember(context) { ImageProcessor(context) }
 
-    val uris = remember(config.photoUris) {
-        config.photoUris.ifEmpty { WidgetConfig.SAMPLE_URIS }
+    val uris = remember(config.photoUris, config.shufflePhotos, config.widgetId) {
+        config.orderedPhotos().ifEmpty { WidgetConfig.SAMPLE_URIS }
     }
 
     var pairIndex by remember(uris) { mutableIntStateOf(0) }
@@ -141,8 +142,12 @@ fun TransitionPreviewCard(
             }
         }
 
+        val previousA = photoA
+        val previousB = photoB
         photoA = loadedA
         photoB = loadedB
+        if (previousA !== loadedA && previousA !== loadedB) previousA?.recycle()
+        if (previousB !== previousA && previousB !== loadedA && previousB !== loadedB) previousB?.recycle()
         progress = 0f
         loadedPairKey = pairKey
 
@@ -209,6 +214,9 @@ fun TransitionPreviewCard(
     DisposableEffect(Unit) {
         onDispose {
             previewBuffer.release()
+            photoA?.recycle()
+            if (photoB !== photoA) photoB?.recycle()
+            if (preloadedBitmap !== photoA && preloadedBitmap !== photoB) preloadedBitmap?.recycle()
         }
     }
 
@@ -329,6 +337,15 @@ fun TransitionPreviewCard(
             itemLabel = { it.displayName },
             onSelect = onPhotoFilterChange
         )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Shuffle photos", style = MaterialTheme.typography.bodyMedium,
+                color = ScoreInk, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(
+                checked = config.shufflePhotos,
+                onCheckedChange = onShuffleChange
+            )
+        }
 
         if (config.effect == TransitionEffect.PHOTO) {
             Text("Tap the widget edges to browse. Photos also change about every 15 minutes.",

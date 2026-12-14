@@ -131,6 +131,7 @@ class WidgetPreferencesRepository private constructor(private val context: Conte
             config.bucketId?.let { put("bucketId", it) }
             put("albumName", config.albumName)
             put("currentIndex", config.currentIndex)
+            put("shufflePhotos", config.shufflePhotos)
             put("effect", config.effect.name)
             put("frameStyle", config.frameStyle.name)
             put("photoFilter", config.photoFilter.name)
@@ -158,6 +159,7 @@ class WidgetPreferencesRepository private constructor(private val context: Conte
                 bucketId = if (json.has("bucketId")) json.getLong("bucketId") else null,
                 albumName = json.optString("albumName", ""),
                 currentIndex = json.optInt("currentIndex", 0),
+                shufflePhotos = json.optBoolean("shufflePhotos", false),
                 effect = enumOrDefault(json.optString("effect"), TransitionEffect.GRID_REVEAL),
                 frameStyle = enumOrDefault(json.optString("frameStyle"), FrameStyle.ROUNDED_SQUIRCLE),
                 photoFilter = enumOrDefault(json.optString("photoFilter"), PhotoFilter.ORIGINAL),

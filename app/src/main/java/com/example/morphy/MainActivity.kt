@@ -227,7 +227,8 @@ private fun MorphyStudioScreen(repo: WidgetPreferencesRepository) {
                         onEffectChange = { effect -> updateStudio { it.copy(effect = effect) } },
                         onFrameStyleChange = { frame -> updateStudio { it.copy(frameStyle = frame) } },
                         onPhotoFilterChange = { filter -> updateStudio { it.copy(photoFilter = filter) } },
-                        onIntervalChange = { interval -> updateStudio { it.copy(interval = interval) } }
+                        onIntervalChange = { interval -> updateStudio { it.copy(interval = interval) } },
+                        onShuffleChange = { shuffled -> updateStudio { it.copy(shufflePhotos = shuffled, currentIndex = 0) } }
                     )
 
                     AlbumConfigSection(

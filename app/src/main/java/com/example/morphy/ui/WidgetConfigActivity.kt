@@ -282,7 +282,8 @@ private fun WidgetConfigScreen(
                 onEffectChange = { effect -> config = current.copy(effect = effect) },
                 onFrameStyleChange = { frame -> config = current.copy(frameStyle = frame) },
                 onPhotoFilterChange = { filter -> config = current.copy(photoFilter = filter) },
-                onIntervalChange = { interval -> config = current.copy(interval = interval) }
+                onIntervalChange = { interval -> config = current.copy(interval = interval) },
+                onShuffleChange = { shuffled -> config = current.copy(shufflePhotos = shuffled, currentIndex = 0) }
             )
 
             AlbumConfigSection(
