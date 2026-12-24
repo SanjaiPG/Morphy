@@ -1,0 +1,4 @@
+<layoutAnimation xmlns:android="http://schemas.android.com/apk/res/android"
+    android:animation="@anim/tiles_piece"
+    android:animationOrder="random"
+    android:delay="12%" />

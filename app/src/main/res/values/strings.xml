@@ -1,9 +1,10 @@
 <resources>
     <string name="app_name">Morphy</string>
     <string name="widget_label">Morphy Photo Frame</string>
-    <string name="widget_description">Animated photo widget with procedural transitions, frames, and filters.</string>
+    <string name="widget_description">Your photos on the home screen, with playful animated changes.</string>
     <string name="widget_config_title">Configure Photo Widget</string>
     <string name="widget_prev_cd">Previous photo</string>
     <string name="widget_config_cd">Configure widget</string>
     <string name="widget_next_cd">Next photo</string>
+    <string name="widget_no_photos">No photos to show.\nTap to choose some.</string>
 </resources>

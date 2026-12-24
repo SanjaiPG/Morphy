@@ -7,13 +7,6 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.HOME" />
-        </intent>
-    </queries>
-
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -47,7 +40,7 @@
             </intent-filter>
         </activity>
 
-        <service android:name=".widget.GalleryFrameService" android:exported="true" android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <service android:name=".widget.AlbumPhotoService" android:exported="true" android:permission="android.permission.BIND_REMOTEVIEWS" />
 
         <receiver
             android:name=".widget.MorphyWidgetProvider"
@@ -63,16 +56,6 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/morphy_widget_info" />
         </receiver>
-
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
 
     </application>
 

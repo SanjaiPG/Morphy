@@ -1,14 +1,16 @@
 package com.example.morphy
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.window.SplashScreenView
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import com.example.morphy.data.WidgetPreferencesRepository
-import com.example.morphy.ui.MorphyApp
+import com.example.morphy.ui.HomeScreen
 import com.example.morphy.ui.theme.MorphyTheme
 import java.time.Duration
 import java.time.Instant
@@ -20,15 +22,18 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             splashScreen.setOnExitAnimationListener(::finishSplash)
         }
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            SystemBarStyle.dark(Color.TRANSPARENT),
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         val repo = WidgetPreferencesRepository.getInstance(applicationContext)
         setContent {
-            MorphyTheme { MorphyApp(repo) }
+            MorphyTheme { HomeScreen(repo) }
         }
     }
 
     /**
-     * Lets the two photo pieces finish locking together, then fades them away. The app is already
+     * Lets the photo strips finish dropping into place, then fades them away. The app is already
      * drawn and loading underneath, so the wait is never longer than the animation itself.
      */
     @RequiresApi(Build.VERSION_CODES.S)

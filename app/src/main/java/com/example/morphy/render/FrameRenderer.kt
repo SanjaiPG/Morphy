@@ -1,5 +1,6 @@
 package com.example.morphy.render
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -10,12 +11,20 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+internal fun photoPaint() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+internal fun Canvas.drawPhoto(bitmap: Bitmap, width: Int, height: Int, paint: Paint) {
+    withSave {
+        scale(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
+        drawBitmap(bitmap, 0f, 0f, paint)
+    }
+}
+
 /** Where the photo sits inside a framed widget, in pixels. */
 data class PhotoWindow(val left: Int, val top: Int, val width: Int, val height: Int)
 
 /**
- * Draws the frame around a photo or a transition. Transitions run inside the frame's window, so the
- * frame itself stays still while the picture changes.
+ * Draws the frame around a photo.
  */
 class FrameRenderer(private val style: FrameStyle) {
 

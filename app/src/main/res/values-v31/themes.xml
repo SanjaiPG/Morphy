@@ -1,7 +1,7 @@
 <resources>
     <style name="Theme.Morphy.Launch" parent="Theme.Morphy">
-        <item name="android:windowSplashScreenBackground">@color/ultramarine</item>
+        <item name="android:windowSplashScreenBackground">@color/ink</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_picture</item>
-        <item name="android:windowSplashScreenAnimationDuration">600</item>
+        <item name="android:windowSplashScreenAnimationDuration">640</item>
     </style>
 </resources>

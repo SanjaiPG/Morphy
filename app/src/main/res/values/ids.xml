@@ -1,0 +1,18 @@
+<resources>
+    <item name="piece_0" type="id" />
+    <item name="piece_1" type="id" />
+    <item name="piece_2" type="id" />
+    <item name="piece_3" type="id" />
+    <item name="piece_4" type="id" />
+    <item name="piece_5" type="id" />
+    <item name="piece_6" type="id" />
+    <item name="piece_7" type="id" />
+    <item name="piece_8" type="id" />
+    <item name="piece_9" type="id" />
+    <item name="piece_10" type="id" />
+    <item name="piece_11" type="id" />
+    <item name="piece_12" type="id" />
+    <item name="piece_13" type="id" />
+    <item name="piece_14" type="id" />
+    <item name="piece_15" type="id" />
+</resources>

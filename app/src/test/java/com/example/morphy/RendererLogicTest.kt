@@ -1,16 +1,13 @@
 package com.example.morphy
 
 import com.example.morphy.domain.model.FrameStyle
-import com.example.morphy.domain.model.RefreshInterval
 import com.example.morphy.domain.model.RotationInterval
 import com.example.morphy.domain.model.TransitionEffect
 import com.example.morphy.domain.model.WidgetConfig
 import com.example.morphy.render.FrameRenderer
-import com.example.morphy.render.GridRevealRenderer
-import com.example.morphy.render.MotionTimeline
-import com.example.morphy.render.settle
-import com.example.morphy.ui.components.moved
+import com.example.morphy.ui.moved
 import com.example.morphy.ui.surpriseLook
+import com.example.morphy.widget.WidgetBudget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -19,49 +16,8 @@ import org.junit.Test
 class RendererLogicTest {
 
     @Test
-    fun clusterThresholds_coverAllCellsDeterministicallyWithinOpenUnitInterval() {
-        val t1 = GridRevealRenderer.buildClusterThresholds(rows = 10, cols = 10, seed = 42L)
-        val t2 = GridRevealRenderer.buildClusterThresholds(rows = 10, cols = 10, seed = 42L)
-
-        val unique = mutableSetOf<Float>()
-        for (r in 0 until 10) {
-            for (c in 0 until 10) {
-                assertEquals(t1[r][c], t2[r][c], 0f)
-                assertTrue("Threshold must be > 0f", t1[r][c] > 0f)
-                assertTrue("Threshold must be < 1f", t1[r][c] < 1f)
-                unique.add(t1[r][c])
-            }
-        }
-        assertEquals(100, unique.size)
-    }
-
-    @Test
-    fun refreshIntervals_matchTheirLabels() {
-        for (pace in RefreshInterval.entries) {
-            assertEquals(pace.shortLabel.removeSuffix("s").toInt() * 1000, pace.cycleMs)
-        }
-    }
-
-    @Test
     fun rotationIntervals_respectWorkManagerMinimum() {
         assertTrue(RotationInterval.entries.all { it.minutes >= 15L })
-    }
-
-    @Test
-    fun timeline_holdsThenMovesForwardToTheEnd() {
-        assertEquals(0f, MotionTimeline.progressAt(0f), 0f)
-        assertEquals(0f, MotionTimeline.progressAt(MotionTimeline.HOLD_FRACTION), 0f)
-        assertEquals(1f, MotionTimeline.progressAt(1f), 1e-4f)
-        val samples = (0..100).map { MotionTimeline.progressAt(it / 100f) }
-        assertEquals(samples.sorted(), samples)
-    }
-
-    @Test
-    fun settle_everyPieceStartsUnplacedAndFinishesPlaced() {
-        for (threshold in listOf(0.01f, 0.5f, 0.99f, 1f)) {
-            assertEquals(0f, settle(0f, threshold, 0.14f), 0f)
-            assertEquals(1f, settle(1f, threshold, 0.14f), 1e-4f)
-        }
     }
 
     @Test
@@ -96,12 +52,36 @@ class RendererLogicTest {
     @Test
     fun surpriseLook_alwaysChangesToAnAnimatedEffect() {
         repeat(50) {
-            val before = WidgetConfig(widgetId = 1, effect = TransitionEffect.IRIS)
+            val before = WidgetConfig(widgetId = 1, effect = TransitionEffect.FLIP)
             val edit = surpriseLook(before)
             val after = edit(before)
             assertEquals("Shown and saved looks must match", after, edit(before))
             assertNotEquals(before.effect, after.effect)
             assertTrue(after.isAnimated)
         }
+    }
+
+    @Test
+    fun widgetBudget_staysWithinWhatAndroidAccepts() {
+        val phone = WidgetBudget.bytes(1080, 2340)
+        for ((w, h) in listOf(200 to 200, 500 to 550, 1000 to 1000, 1080 to 2000, 3000 to 400)) {
+            for (spare in 0..1) {
+                val batch = WidgetBudget.plan(w, h, available = 500, maxPhotos = 8, budget = phone, spare = spare)
+                val used = batch.width.toLong() * batch.height * 4 * (batch.count + spare)
+                assertTrue("$w x $h uses $used of $phone", used <= phone)
+                assertTrue(batch.count in 4..8)
+            }
+        }
+    }
+
+    @Test
+    fun widgetBudget_keepsTypicalWidgetsAtFullResolution() {
+        val phone = WidgetBudget.bytes(1080, 2340)
+        val small = WidgetBudget.plan(500, 550, available = 500, maxPhotos = 8, budget = phone)
+        assertEquals(500 to 550, small.width to small.height)
+        val still = WidgetBudget.plan(1000, 1000, available = 1, maxPhotos = 8, budget = phone)
+        assertEquals(1000 to 1000, still.width to still.height)
+        val large = WidgetBudget.plan(1000, 1000, available = 500, maxPhotos = 8, budget = phone)
+        assertTrue("was ${large.width}", large.width >= 750)
     }
 }

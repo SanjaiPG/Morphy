@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -54,6 +57,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.morphy.R
 import com.example.morphy.data.GalleryAlbumRepository
 import com.example.morphy.domain.model.GalleryAlbum
+import com.example.morphy.domain.model.WidgetConfig
 import kotlinx.coroutines.flow.collectLatest
 
 private enum class PhotoAccess { NONE, PARTIAL, FULL }
@@ -149,7 +153,7 @@ fun AlbumGrid(
             columns = GridCells.Adaptive(148.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = modifier.fillMaxSize()
         ) {
             if (state.isPartial) {
@@ -188,42 +192,50 @@ private fun openSettingsIfBlocked(activity: Activity) {
 @Composable
 private fun AlbumTile(album: GalleryAlbum, selected: Boolean, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
-    Column(Modifier.clip(shape).clickable(role = Role.Button, onClick = onClick)) {
-        Box {
-            PhotoThumb(
-                album.coverUri,
-                contentDescription = null,
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(shape)
-                    .then(
-                        if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
-                    )
-            )
-            if (selected) {
-                Icon(
-                    painterResource(R.drawable.ic_check_circle),
-                    contentDescription = "Current album",
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(26.dp)
-                )
-            }
-        }
-        Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+    Box(
+        Modifier
+            .aspectRatio(0.8f)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        PhotoThumb(album.coverUri, contentDescription = null, Modifier.fillMaxSize())
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f))))
+                .padding(start = 14.dp, end = 14.dp, top = 40.dp, bottom = 12.dp)
+        ) {
             Text(
                 album.name,
                 style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 photoCount(album.photoCount),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Color.White
+            )
+        }
+        if (selected) {
+            Box(Modifier.fillMaxSize().border(3.dp, Color.White, shape))
+            Icon(
+                painterResource(R.drawable.ic_check_circle),
+                contentDescription = "Current album",
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).size(26.dp)
             )
         }
     }
+}
+
+/** What the widget's photos are called wherever they are listed. */
+fun sourceName(config: WidgetConfig): String = when {
+    config.albumName.isNotBlank() -> config.albumName
+    config.photoUris.isNotEmpty() -> "Selected photos"
+    else -> "Sample scenes"
 }
 
 fun photoCount(count: Int): String = if (count == 1) "1 photo" else "$count photos"
@@ -265,13 +277,12 @@ fun AlbumPickerSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         Text(
             "Choose an album",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
         )
         AlbumGrid(state, selectedBucketId, onAlbumSelected, Modifier.weight(1f, fill = false))
     }

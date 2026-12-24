@@ -2,6 +2,7 @@ package com.example.morphy.data
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -36,37 +37,15 @@ class ImageProcessor(context: Context) {
     private val appContext = context.applicationContext
     private val imageLoader = appContext.imageLoader
 
-    fun resolveWidgetDimensions(options: Bundle?): Pair<Int, Int> {
-        return resolveConstrainedDimensions(options, MIN_WIDGET_SIZE, MAX_WIDGET_SIZE, DEFAULT_WIDGET_SIZE)
-    }
-
-    fun resolveFlipperDimensions(options: Bundle?): Pair<Int, Int> {
-        return resolveConstrainedDimensions(options, MIN_FLIPPER_SIZE, MAX_FLIPPER_SIZE, DEFAULT_FLIPPER_SIZE)
-    }
-
-    private fun resolveConstrainedDimensions(
-        options: Bundle?,
-        minSize: Int,
-        maxSize: Int,
-        defaultSize: Int
-    ): Pair<Int, Int> {
-        if (options == null) return defaultSize to defaultSize
+    /** A widget's size on screen in pixels, for the orientation the device is in. */
+    fun widgetSize(options: Bundle?): Pair<Int, Int> {
+        val landscape = appContext.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val widthKey = if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
+        val heightKey = if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
         val density = appContext.resources.displayMetrics.density
-        val landscape = appContext.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val widthOption = if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
-        val heightOption = if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
-        val maxWidthDp = options.getInt(widthOption, 0)
-        val maxHeightDp = options.getInt(heightOption, 0)
-        if (maxWidthDp <= 0 || maxHeightDp <= 0) {
-            return defaultSize to defaultSize
-        }
-        val rawWidthPx = (maxWidthDp * density).toInt()
-        val rawHeightPx = (maxHeightDp * density).toInt()
-        val maxDim = max(rawWidthPx, rawHeightPx).coerceIn(minSize, maxSize)
-        val scale = maxDim.toFloat() / max(rawWidthPx, rawHeightPx).coerceAtLeast(1)
-        val targetW = (rawWidthPx * scale).toInt().coerceIn(1, maxSize)
-        val targetH = (rawHeightPx * scale).toInt().coerceIn(1, maxSize)
-        return targetW to targetH
+        val width = ((options?.getInt(widthKey, 0) ?: 0) * density).toInt()
+        val height = ((options?.getInt(heightKey, 0) ?: 0) * density).toInt()
+        return if (width > 0 && height > 0) width to height else DEFAULT_SIZE to DEFAULT_SIZE
     }
 
     /** The photo cropped to [width] x [height] with its filter applied, ready for a transition to use. */
@@ -422,12 +401,6 @@ class ImageProcessor(context: Context) {
             )
         }
 
-        private const val DEFAULT_WIDGET_SIZE = 540
-        private const val MIN_WIDGET_SIZE = 320
-        private const val MAX_WIDGET_SIZE = 720
-
-        private const val DEFAULT_FLIPPER_SIZE = 380
-        private const val MIN_FLIPPER_SIZE = 280
-        private const val MAX_FLIPPER_SIZE = 420
+        private const val DEFAULT_SIZE = 720
     }
 }

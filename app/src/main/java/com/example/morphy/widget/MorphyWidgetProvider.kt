@@ -13,74 +13,22 @@ import com.example.morphy.ui.WidgetConfigActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.io.File
 
 class MorphyWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        val action = intent.action ?: return
-        if (action == ACTION_NEXT_PHOTO || action == ACTION_PREV_PHOTO) {
-            val widgetId = intent.getIntExtra(
-                AppWidgetManager.EXTRA_APPWIDGET_ID,
-                AppWidgetManager.INVALID_APPWIDGET_ID
-            )
-            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                val direction = if (action == ACTION_NEXT_PHOTO) {
-                    WidgetScheduler.DIRECTION_NEXT
-                } else {
-                    WidgetScheduler.DIRECTION_PREV
-                }
-                WidgetScheduler.triggerTransitionNow(
-                    context = context,
-                    widgetId = widgetId,
-                    direction = direction,
-                    staticOnly = false
-                )
-            }
-        } else if (action == ACTION_WIDGET_PINNED) {
-            val widgetId = intent.getIntExtra(
-                AppWidgetManager.EXTRA_APPWIDGET_ID,
-                AppWidgetManager.INVALID_APPWIDGET_ID
-            )
-            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                val pendingResult = goAsync()
-                val appContext = context.applicationContext
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        val repo = WidgetPreferencesRepository.getInstance(appContext)
-                        val config = repo.getWidgetConfig(widgetId) ?: run {
-                            val studio = repo.getStudioConfig()
-                            val newConfig = studio.copy(widgetId = widgetId, currentIndex = 0)
-                            repo.saveWidgetConfig(newConfig)
-                            newConfig
-                        }
-                        WidgetScheduler.apply(appContext, config)
-                    } finally {
-                        pendingResult.finish()
-                    }
-                }
-            }
+        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        when (intent.action) {
+            ACTION_NEXT_PHOTO -> finishLater(context) { WidgetUpdater.step(it, widgetId, forward = true) }
+            ACTION_PREV_PHOTO -> finishLater(context) { WidgetUpdater.step(it, widgetId, forward = false) }
+            ACTION_WIDGET_PINNED -> finishLater(context) { WidgetUpdater.apply(it, widgetId) }
         }
     }
 
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray
-    ) {
-        for (widgetId in appWidgetIds) {
-            // Ensure a valid RemoteViews & tap zones are registered immediately
-            val initialViews = buildStaticRemoteViews(context, widgetId, bitmap = null)
-            appWidgetManager.updateAppWidget(widgetId, initialViews)
-
-            WidgetScheduler.triggerTransitionNow(
-                context = context,
-                widgetId = widgetId,
-                direction = WidgetScheduler.DIRECTION_NONE,
-                staticOnly = false
-            )
-        }
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        finishLater(context) { app -> appWidgetIds.forEach { WidgetUpdater.applyIfStale(app, it) } }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -89,29 +37,28 @@ class MorphyWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle
     ) {
-        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        WidgetScheduler.triggerTransitionNow(
-            context = context,
-            widgetId = appWidgetId,
-            direction = WidgetScheduler.DIRECTION_NONE,
-            staticOnly = false
-        )
+        // Many launchers send this every time the home screen opens, usually with the same size.
+        finishLater(context) { WidgetUpdater.applyIfStale(it, appWidgetId) }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        super.onDeleted(context, appWidgetIds)
-        val pendingResult = goAsync()
-        val appContext = context.applicationContext
-        CoroutineScope(Dispatchers.IO).launch {
+        finishLater(context) { app ->
+            appWidgetIds.forEach {
+                WidgetUpdater.forget(app, it)
+                WidgetPreferencesRepository.getInstance(app).deleteWidgetConfig(it)
+            }
+        }
+    }
+
+    private fun finishLater(context: Context, work: suspend (Context) -> Unit) {
+        // Null when this receiver is handed a second job for the same broadcast.
+        val pending: PendingResult? = goAsync()
+        val app = context.applicationContext
+        CoroutineScope(Dispatchers.Default).launch {
             try {
-                val repo = WidgetPreferencesRepository.getInstance(appContext)
-                for (widgetId in appWidgetIds) {
-                    WidgetScheduler.cancelWidgetWork(appContext, widgetId)
-                    repo.deleteWidgetConfig(widgetId)
-                    clearLegacyFrames(appContext, widgetId)
-                }
+                work(app)
             } finally {
-                pendingResult.finish()
+                pending?.finish()
             }
         }
     }
@@ -120,87 +67,30 @@ class MorphyWidgetProvider : AppWidgetProvider() {
         const val ACTION_NEXT_PHOTO = "com.example.morphy.ACTION_NEXT_PHOTO"
         const val ACTION_PREV_PHOTO = "com.example.morphy.ACTION_PREV_PHOTO"
         const val ACTION_WIDGET_PINNED = "com.example.morphy.ACTION_WIDGET_PINNED"
-        const val STATIC_DIR_NAME = "widget_static"
-        const val BURST_DIR_NAME = "widget_burst"
 
-        fun clearLegacyFrames(context: Context, widgetId: Int) {
-            File(context.filesDir, STATIC_DIR_NAME).listFiles { file ->
-                file.name.startsWith("static_${widgetId}_")
-            }?.forEach { it.delete() }
-            File(context.cacheDir, BURST_DIR_NAME).listFiles { file ->
-                file.name.startsWith("b_${widgetId}_")
-            }?.forEach { it.delete() }
-        }
-
-        fun buildStaticRemoteViews(
-            context: Context,
-            widgetId: Int,
-            bitmap: android.graphics.Bitmap?
-        ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_static)
-            if (bitmap != null) {
-                views.setImageViewBitmap(R.id.static_image, bitmap)
-            } else {
-                views.setImageViewResource(R.id.static_image, R.drawable.widget_placeholder)
-            }
-            bindTapZones(context, widgetId, views)
-            return views
-        }
-
-        fun buildStreamingRemoteViews(
-            context: Context,
-            widgetId: Int,
-            startIndex: Int
-        ): RemoteViews {
-            val intent = Intent(context, GalleryFrameService::class.java).apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-                putExtra(GalleryFrameService.EXTRA_START_INDEX, startIndex)
-                data = android.net.Uri.parse("morphy://frames/$widgetId/$startIndex/${System.nanoTime()}")
-            }
-            return RemoteViews(context.packageName, R.layout.widget_flipper).apply {
-                setRemoteAdapter(R.id.transition_flipper, intent)
-                setEmptyView(R.id.transition_flipper, R.id.empty_frame)
-                bindTapZones(context, widgetId, this)
-            }
-        }
-
-        private fun bindTapZones(context: Context, widgetId: Int, views: RemoteViews) {
-            val prevIntent = Intent(context, MorphyWidgetProvider::class.java).apply {
-                action = ACTION_PREV_PHOTO
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-            }
-            val prevPendingIntent = PendingIntent.getBroadcast(
+        /** The edges change the photo and the middle opens the editor. */
+        fun bindTapZones(context: Context, widgetId: Int, views: RemoteViews) {
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            fun broadcast(action: String, code: Int) = PendingIntent.getBroadcast(
                 context,
-                widgetId * 10 + 1,
-                prevIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                widgetId * 10 + code,
+                Intent(context, MorphyWidgetProvider::class.java)
+                    .setAction(action)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId),
+                flags
             )
-            views.setOnClickPendingIntent(R.id.zone_prev, prevPendingIntent)
-
-            val configIntent = Intent(context, WidgetConfigActivity::class.java).apply {
-                action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
-            val configPendingIntent = PendingIntent.getActivity(
-                context,
-                widgetId * 10 + 2,
-                configIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            views.setOnClickPendingIntent(R.id.zone_prev, broadcast(ACTION_PREV_PHOTO, 1))
+            views.setOnClickPendingIntent(R.id.zone_next, broadcast(ACTION_NEXT_PHOTO, 3))
+            views.setOnClickPendingIntent(
+                R.id.zone_config,
+                PendingIntent.getActivity(
+                    context,
+                    widgetId * 10 + 2,
+                    WidgetConfigActivity.intent(context, widgetId)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                    flags
+                )
             )
-            views.setOnClickPendingIntent(R.id.zone_config, configPendingIntent)
-
-            val nextIntent = Intent(context, MorphyWidgetProvider::class.java).apply {
-                action = ACTION_NEXT_PHOTO
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-            }
-            val nextPendingIntent = PendingIntent.getBroadcast(
-                context,
-                widgetId * 10 + 3,
-                nextIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.zone_next, nextPendingIntent)
         }
     }
 }

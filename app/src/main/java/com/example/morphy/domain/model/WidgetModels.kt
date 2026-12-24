@@ -6,11 +6,16 @@ enum class TransitionEffect(
 ) {
     PHOTO("Still", "One photo at a time, no animation"),
     DISSOLVE("Dissolve", "A slow, soft crossfade"),
-    GRID_REVEAL("Tiles", "Small tiles spread across the photo"),
-    JIGSAW_DUOTONE("Jigsaw", "Two-tone puzzle pieces lock into place"),
-    NESTED_ZOOM_BLUR("Zoom", "Dive through one photo into the next"),
-    IRIS("Iris", "The next photo opens from the centre"),
-    BLINDS("Blinds", "Slats sweep across one by one")
+    FLIP("Flip", "Turns over like a playing card"),
+    FALL("Unhooked", "Swings loose from one corner, then drops off the wall"),
+    RAIN("Rain", "Strips drop in and bounce into place"),
+    SWARM("Swarm", "Spinning tiles fly in and find their spot"),
+    JELLY("Jelly", "Squashes, stretches and wobbles still"),
+    WHIRL("Whirl", "Spins down the drain, spins back as another"),
+    GLITCH("Glitch", "Jumps and tears like a bad signal"),
+    TV("TV off", "Collapses to a line, then switches back on"),
+    GRID_REVEAL("Tiles", "Pops in square by square"),
+    BLINDS("Blinds", "Slats open one after another")
 }
 
 enum class FrameStyle(val displayName: String) {
@@ -30,18 +35,11 @@ enum class PhotoFilter(val displayName: String) {
     MONOCHROME_BW("B&W")
 }
 
-/** Length of one animated photo cycle: a hold on the photo followed by its transition. */
-enum class RefreshInterval(
-    val displayName: String,
-    val shortLabel: String,
-    val flipIntervalMs: Int,
-    val transitionFrames: Int
-) {
-    FAST("Quick", "2s", flipIntervalMs = 40, transitionFrames = 50),
-    BALANCED("Steady", "3s", flipIntervalMs = 40, transitionFrames = 75),
-    RELAXED("Slow", "4s", flipIntervalMs = 40, transitionFrames = 100);
-
-    val cycleMs: Int get() = flipIntervalMs * transitionFrames
+/** How long an animated widget rests on each photo. The widget_*.xml layouts repeat these values. */
+enum class RefreshInterval(val displayName: String, val holdMs: Long) {
+    FAST("4 sec", 4_000L),
+    BALANCED("8 sec", 8_000L),
+    RELAXED("20 sec", 20_000L)
 }
 
 /** How often a [TransitionEffect.PHOTO] widget moves on by itself. WorkManager's floor is 15 minutes. */
