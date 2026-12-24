@@ -137,13 +137,14 @@ object WidgetUpdater {
             views.setViewVisibility(id, if (id == flipper) View.VISIBLE else View.GONE)
         }
 
-        val order = loopOrder(Math.floorMod(config.currentIndex, photos.size), from, photos.size, batch.count)
-        val loadable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) order else order.take(1)
-        val loaded = loadable.map { async { load(context, config, photos[it], batch) } }.awaitAll()
-        if (motion.inPieces) {
-            views.setImageViewBitmap(R.id.base_photo, loaded.first())
-            views.setViewVisibility(R.id.base_photo, View.VISIBLE)
-        }
+        val first = Math.floorMod(config.currentIndex, photos.size)
+        val inline = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val order = List(if (inline) batch.count else 1) { (first + it) % photos.size }
+        val previous = async { load(context, config, photos[from ?: first], batch) }
+        val loaded = order.map { async { load(context, config, photos[it], batch) } }.awaitAll()
+        // The first photo of the loop arrives on top of this one, so a tap animates like any change.
+        views.setImageViewBitmap(R.id.base_photo, previous.await())
+        views.setViewVisibility(R.id.base_photo, View.VISIBLE)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Sent inside the update itself, so the launcher never has to wait for a photo.
@@ -159,7 +160,6 @@ object WidgetUpdater {
             // These lie on top and would catch the taps meant for the photo.
             views.setViewVisibility(R.id.zone_prev, View.INVISIBLE)
             views.setViewVisibility(R.id.zone_next, View.INVISIBLE)
-            if (from != null) views.setDisplayedChild(flipper, 1)
         } else {
             val intent = Intent(context, AlbumPhotoService::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, config.widgetId)
@@ -171,13 +171,9 @@ object WidgetUpdater {
         views
     }
 
-    /** The photos of one loop, led by [from] so that the first change is the one the user asked for. */
-    internal fun loopOrder(start: Int, from: Int?, size: Int, count: Int): List<Int> =
-        (listOfNotNull(from) + List(size.coerceAtMost(count + 1)) { (start + it) % size }).distinct().take(count)
-
     fun item(context: Context, motion: Motion, photo: Bitmap) =
         RemoteViews(context.packageName, motion.itemLayout).apply {
-            motion.cut(photo).forEachIndexed { i, piece -> setImageViewBitmap(Motion.PIECE_IDS[i], piece) }
+            motion.images(photo).forEach { (id, image) -> setImageViewBitmap(id, image) }
         }
 
     suspend fun load(context: Context, config: WidgetConfig, uri: String, batch: PhotoBatch): Bitmap =
@@ -187,12 +183,13 @@ object WidgetUpdater {
         val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(config.widgetId)
         val (width, height) = ImageProcessor(context).widgetSize(options)
         val screen = context.resources.displayMetrics
-        val inPieces = config.isAnimated && Motion.of(config.effect).inPieces
+        val motion = Motion.of(config.effect).takeIf { config.isAnimated }
         return WidgetBudget.plan(
             width, height, available,
-            maxPhotos = if (inPieces) 5 else 8,
+            maxPhotos = if (motion?.inPieces == true) 5 else 8,
             budget = WidgetBudget.bytes(screen.widthPixels, screen.heightPixels),
-            spare = if (inPieces) 1 else 0
+            spare = if (motion != null) 1 else 0,
+            photoCost = motion?.photoCost ?: 1f
         )
     }
 

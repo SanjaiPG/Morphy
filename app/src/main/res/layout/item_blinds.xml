@@ -1,21 +1,34 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent">
-    <LinearLayout android:id="@+id/pieces"
-        android:layout_width="match_parent" android:layout_height="match_parent"
+    <!-- The negative margins make neighbours overlap; Motion.images cuts the pieces to match. -->
+    <LinearLayout android:id="@+id/pieces" android:layout_width="match_parent" android:layout_height="match_parent"
         android:baselineAligned="false" android:orientation="horizontal"
         android:layoutAnimation="@anim/blinds_stagger">
         <ImageView android:id="@id/piece_0" android:layout_width="0dp" android:layout_height="match_parent"
-            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY" />
+            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY"
+            android:layout_marginEnd="-1dp" />
         <ImageView android:id="@id/piece_1" android:layout_width="0dp" android:layout_height="match_parent"
-            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY" />
+            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY"
+            android:layout_marginEnd="-1dp" />
         <ImageView android:id="@id/piece_2" android:layout_width="0dp" android:layout_height="match_parent"
-            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY" />
+            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY"
+            android:layout_marginEnd="-1dp" />
         <ImageView android:id="@id/piece_3" android:layout_width="0dp" android:layout_height="match_parent"
-            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY" />
+            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY"
+            android:layout_marginEnd="-1dp" />
         <ImageView android:id="@id/piece_4" android:layout_width="0dp" android:layout_height="match_parent"
-            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY" />
+            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY"
+            android:layout_marginEnd="-1dp" />
         <ImageView android:id="@id/piece_5" android:layout_width="0dp" android:layout_height="match_parent"
-            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY" />
+            android:layout_weight="1" android:importantForAccessibility="no" android:scaleType="fitXY"
+            android:layout_marginEnd="-1dp" />
     </LinearLayout>
+    <!-- Joins between pieces show up as lines once a launcher scales the widget, so the finished
+         photo is laid over them in one piece. -->
+    <FrameLayout android:id="@+id/cover_layer" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:layoutAnimation="@anim/cover_stagger">
+        <ImageView android:id="@+id/cover" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:importantForAccessibility="no" android:scaleType="centerCrop" />
+    </FrameLayout>
     <include layout="@layout/item_zones" />
 </FrameLayout>

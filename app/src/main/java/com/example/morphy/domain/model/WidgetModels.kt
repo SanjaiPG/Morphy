@@ -6,16 +6,14 @@ enum class TransitionEffect(
 ) {
     PHOTO("Still", "One photo at a time, no animation"),
     DISSOLVE("Dissolve", "A slow, soft crossfade"),
-    FLIP("Flip", "Turns over like a playing card"),
-    FALL("Unhooked", "Swings loose from one corner, then drops off the wall"),
-    RAIN("Rain", "Strips drop in and bounce into place"),
-    SWARM("Swarm", "Spinning tiles fly in and find their spot"),
-    JELLY("Jelly", "Squashes, stretches and wobbles still"),
-    WHIRL("Whirl", "Spins down the drain, spins back as another"),
-    GLITCH("Glitch", "Jumps and tears like a bad signal"),
-    TV("TV off", "Collapses to a line, then switches back on"),
     GRID_REVEAL("Tiles", "Pops in square by square"),
-    BLINDS("Blinds", "Slats open one after another")
+    BLINDS("Blinds", "Slats open one after another"),
+    DRIFT("Drift", "Floats in gently from the side"),
+    BREATHE("Breathe", "Fades in and slowly settles"),
+    VEIL("Veil", "A soft fade that sweeps across"),
+    TIDE("Tide", "A soft fade that rises from below"),
+    PATCHWORK("Patchwork", "Squares fade in quietly, here and there"),
+    GLIDE("Glide", "Slides smoothly over the last photo")
 }
 
 enum class FrameStyle(val displayName: String) {

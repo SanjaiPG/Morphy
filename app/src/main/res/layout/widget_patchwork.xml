@@ -1,17 +1,17 @@
 <!-- The launcher runs this animation itself. flipInterval cannot be set remotely, hence one flipper per pace. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
-    <!-- Sits behind effects that build a photo from pieces, so no gap ever shows through. -->
+    <!-- The previous photo, which the first one of a new loop arrives on top of. -->
     <ImageView android:id="@+id/base_photo" android:layout_width="match_parent" android:layout_height="match_parent"
         android:importantForAccessibility="no" android:scaleType="centerCrop" android:visibility="gone" />
     <AdapterViewFlipper android:id="@+id/flipper_quick" android:layout_width="match_parent" android:layout_height="match_parent"
         android:autoStart="true" android:flipInterval="4000" android:loopViews="true" android:visibility="gone"
-        android:inAnimation="@animator/whirl_in" android:outAnimation="@animator/whirl_out" />
+        android:inAnimation="@animator/pieces_in" android:outAnimation="@animator/pieces_out" />
     <AdapterViewFlipper android:id="@+id/flipper_steady" android:layout_width="match_parent" android:layout_height="match_parent"
         android:autoStart="true" android:flipInterval="8000" android:loopViews="true" android:visibility="gone"
-        android:inAnimation="@animator/whirl_in" android:outAnimation="@animator/whirl_out" />
+        android:inAnimation="@animator/pieces_in" android:outAnimation="@animator/pieces_out" />
     <AdapterViewFlipper android:id="@+id/flipper_slow" android:layout_width="match_parent" android:layout_height="match_parent"
         android:autoStart="true" android:flipInterval="20000" android:loopViews="true" android:visibility="gone"
-        android:inAnimation="@animator/whirl_in" android:outAnimation="@animator/whirl_out" />
+        android:inAnimation="@animator/pieces_in" android:outAnimation="@animator/pieces_out" />
     <include layout="@layout/widget_controls" />
 </FrameLayout>

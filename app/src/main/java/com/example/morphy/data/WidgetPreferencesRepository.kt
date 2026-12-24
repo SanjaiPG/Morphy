@@ -157,7 +157,7 @@ class WidgetPreferencesRepository private constructor(private val context: Conte
                 albumName = json.optString("albumName", ""),
                 currentIndex = json.optInt("currentIndex", 0),
                 shufflePhotos = json.optBoolean("shufflePhotos", false),
-                effect = enumOrDefault(json.optString("effect"), TransitionEffect.FLIP),
+                effect = enumOrDefault(json.optString("effect"), TransitionEffect.DISSOLVE),
                 frameStyle = enumOrDefault(json.optString("frameStyle"), FrameStyle.ROUNDED_SQUIRCLE),
                 photoFilter = enumOrDefault(json.optString("photoFilter"), PhotoFilter.ORIGINAL),
                 interval = enumOrDefault(json.optString("interval"), RefreshInterval.BALANCED),
@@ -172,7 +172,7 @@ class WidgetPreferencesRepository private constructor(private val context: Conte
 
     private fun defaultStudioConfig() = WidgetConfig(
         widgetId = WidgetConfig.STUDIO_DEFAULT_WIDGET_ID,
-        effect = TransitionEffect.FLIP
+        effect = TransitionEffect.DISSOLVE
     )
 
     companion object {

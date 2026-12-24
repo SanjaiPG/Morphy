@@ -1,7 +1,0 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent">
-    <ImageView
-        android:id="@id/piece_0" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:importantForAccessibility="no" android:scaleType="centerCrop" />
-    <include layout="@layout/item_zones" />
-</FrameLayout>

@@ -43,7 +43,7 @@ class AlbumPhotoService : RemoteViewsService() {
         }
 
         // Empty on purpose: a placeholder picture here would blink between photos.
-        override fun getLoadingView() = RemoteViews(packageName, R.layout.item_whole)
+        override fun getLoadingView() = RemoteViews(packageName, R.layout.item_glide)
         override fun getViewTypeCount(): Int = 2
         override fun getItemId(position: Int): Long = position.toLong()
         override fun hasStableIds(): Boolean = true
@@ -51,6 +51,6 @@ class AlbumPhotoService : RemoteViewsService() {
     }
 
     private companion object {
-        const val LEGACY_MAX_SIDE = 500f
+        const val LEGACY_MAX_SIDE = 440f
     }
 }

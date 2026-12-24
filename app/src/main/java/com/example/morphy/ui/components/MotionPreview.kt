@@ -62,10 +62,13 @@ private class AlternatingPhotos(private val motion: Motion, first: Bitmap) : Bas
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
         val item = LayoutInflater.from(parent.context).inflate(motion.itemLayout, parent, false)
         // Only a change of photo should assemble itself, not the photo already on show.
-        if (!shownYet) item.findViewById<ViewGroup>(R.id.pieces)?.layoutAnimation = null
+        if (!shownYet) {
+            item.findViewById<ViewGroup>(R.id.pieces)?.layoutAnimation = null
+            item.findViewById<ViewGroup>(R.id.cover_layer)?.layoutAnimation = null
+        }
         shownYet = true
-        motion.cut(slots[position]).forEachIndexed { i, piece ->
-            item.findViewById<ImageView>(Motion.PIECE_IDS[i]).setImageBitmap(piece)
+        motion.images(slots[position]).forEach { (id, image) ->
+            item.findViewById<ImageView>(id).setImageBitmap(image)
         }
         return item
     }
@@ -132,8 +135,8 @@ fun MotionPreview(
                         AdapterViewFlipper(viewContext).apply {
                             // Set first, so the opening photo gets the flipper's own quick fade.
                             adapter = current.photos
-                            setInAnimation(viewContext, current.motion.enter)
-                            setOutAnimation(viewContext, current.motion.exit)
+                            setInAnimation(viewContext, Motion.ENTER)
+                            setOutAnimation(viewContext, Motion.EXIT)
                             current.flipper = this
                         }
                     },
