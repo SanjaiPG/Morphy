@@ -23,6 +23,11 @@ class MorphyWidgetProvider : AppWidgetProvider() {
         when (intent.action) {
             ACTION_NEXT_PHOTO -> finishLater(context) { WidgetUpdater.step(it, widgetId, forward = true) }
             ACTION_PREV_PHOTO -> finishLater(context) { WidgetUpdater.step(it, widgetId, forward = false) }
+            ACTION_PHOTO_TAPPED -> {
+                val shown = intent.getIntExtra(EXTRA_SHOWN, -1).takeIf { it >= 0 }
+                val forward = intent.getBooleanExtra(EXTRA_FORWARD, true)
+                finishLater(context) { WidgetUpdater.step(it, widgetId, forward, shown) }
+            }
             ACTION_WIDGET_PINNED -> finishLater(context) { WidgetUpdater.apply(it, widgetId) }
         }
     }
@@ -67,6 +72,24 @@ class MorphyWidgetProvider : AppWidgetProvider() {
         const val ACTION_NEXT_PHOTO = "com.example.morphy.ACTION_NEXT_PHOTO"
         const val ACTION_PREV_PHOTO = "com.example.morphy.ACTION_PREV_PHOTO"
         const val ACTION_WIDGET_PINNED = "com.example.morphy.ACTION_WIDGET_PINNED"
+
+        private const val ACTION_PHOTO_TAPPED = "com.example.morphy.ACTION_PHOTO_TAPPED"
+        private const val EXTRA_SHOWN = "shown"
+        private const val EXTRA_FORWARD = "forward"
+
+        /** Shared by every photo of an animated widget; [photoTap] adds which photo and which way. */
+        fun photoTapTemplate(context: Context, widgetId: Int): PendingIntent = PendingIntent.getBroadcast(
+            context,
+            widgetId * 10 + 4,
+            Intent(context, MorphyWidgetProvider::class.java)
+                .setAction(ACTION_PHOTO_TAPPED)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId),
+            // Mutable because the launcher fills in the tapped photo.
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        )
+
+        fun photoTap(shown: Int, forward: Boolean): Intent =
+            Intent().putExtra(EXTRA_SHOWN, shown).putExtra(EXTRA_FORWARD, forward)
 
         /** The edges change the photo and the middle opens the editor. */
         fun bindTapZones(context: Context, widgetId: Int, views: RemoteViews) {

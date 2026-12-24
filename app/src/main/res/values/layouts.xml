@@ -1,0 +1,14 @@
+<!-- Second names for the same layouts. A launcher only rebuilds a widget cleanly when its layout id changes. -->
+<resources>
+    <item name="widget_dissolve_alt" type="layout">@layout/widget_dissolve</item>
+    <item name="widget_tiles_alt" type="layout">@layout/widget_tiles</item>
+    <item name="widget_blinds_alt" type="layout">@layout/widget_blinds</item>
+    <item name="widget_rain_alt" type="layout">@layout/widget_rain</item>
+    <item name="widget_swarm_alt" type="layout">@layout/widget_swarm</item>
+    <item name="widget_flip_alt" type="layout">@layout/widget_flip</item>
+    <item name="widget_fall_alt" type="layout">@layout/widget_fall</item>
+    <item name="widget_whirl_alt" type="layout">@layout/widget_whirl</item>
+    <item name="widget_jelly_alt" type="layout">@layout/widget_jelly</item>
+    <item name="widget_glitch_alt" type="layout">@layout/widget_glitch</item>
+    <item name="widget_tv_alt" type="layout">@layout/widget_tv</item>
+</resources>

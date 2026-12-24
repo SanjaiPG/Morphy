@@ -1,53 +1,57 @@
-<GridLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:columnCount="4" android:rowCount="4"
-    android:layoutAnimation="@anim/tiles_stagger">
-    <ImageView android:id="@id/piece_0" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_1" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_2" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_3" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_4" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_5" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_6" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_7" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_8" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_9" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_10" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_11" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_12" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_13" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_14" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-    <ImageView android:id="@id/piece_15" android:layout_width="0dp" android:layout_height="0dp"
-        android:layout_columnWeight="1" android:layout_rowWeight="1"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
-</GridLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <GridLayout android:id="@+id/pieces"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:columnCount="4" android:rowCount="4"
+        android:layoutAnimation="@anim/tiles_stagger">
+        <ImageView android:id="@id/piece_0" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_1" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_2" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_3" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_4" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_5" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_6" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_7" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_8" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_9" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_10" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_11" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_12" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_13" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_14" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <ImageView android:id="@id/piece_15" android:layout_width="0dp" android:layout_height="0dp"
+            android:layout_columnWeight="1" android:layout_rowWeight="1"
+            android:importantForAccessibility="no" android:scaleType="fitXY" />
+    </GridLayout>
+    <include layout="@layout/item_zones" />
+</FrameLayout>

@@ -1,0 +1,10 @@
+<!-- Inside each photo, so a tap can say which photo it landed on. The middle belongs to widget_controls. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:baselineAligned="false" android:orientation="horizontal">
+    <FrameLayout android:id="@+id/item_prev" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="0.28" android:contentDescription="@string/widget_prev_cd" />
+    <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.44" />
+    <FrameLayout android:id="@+id/item_next" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="0.28" android:contentDescription="@string/widget_next_cd" />
+</LinearLayout>

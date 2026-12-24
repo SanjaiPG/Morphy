@@ -8,6 +8,7 @@ import com.example.morphy.render.FrameRenderer
 import com.example.morphy.ui.moved
 import com.example.morphy.ui.surpriseLook
 import com.example.morphy.widget.WidgetBudget
+import com.example.morphy.widget.WidgetUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -83,5 +84,14 @@ class RendererLogicTest {
         assertEquals(1000 to 1000, still.width to still.height)
         val large = WidgetBudget.plan(1000, 1000, available = 500, maxPhotos = 8, budget = phone)
         assertTrue("was ${large.width}", large.width >= 750)
+    }
+
+    @Test
+    fun loopOrder_playsTheRequestedChangeFirst() {
+        assertEquals(listOf(3, 4, 5, 6), WidgetUpdater.loopOrder(start = 4, from = 3, size = 100, count = 4))
+        assertEquals(listOf(3, 2, 4, 5), WidgetUpdater.loopOrder(start = 2, from = 3, size = 100, count = 4))
+        assertEquals(listOf(99, 0, 1, 2), WidgetUpdater.loopOrder(start = 0, from = 99, size = 100, count = 4))
+        assertEquals(listOf(1, 0), WidgetUpdater.loopOrder(start = 0, from = 1, size = 2, count = 2))
+        assertEquals(listOf(7, 8, 9), WidgetUpdater.loopOrder(start = 7, from = null, size = 10, count = 3))
     }
 }

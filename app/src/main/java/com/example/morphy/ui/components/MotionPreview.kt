@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.morphy.R
 import com.example.morphy.data.ImageProcessor
 import com.example.morphy.domain.model.FrameStyle
 import com.example.morphy.domain.model.PhotoFilter
@@ -61,7 +62,7 @@ private class AlternatingPhotos(private val motion: Motion, first: Bitmap) : Bas
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
         val item = LayoutInflater.from(parent.context).inflate(motion.itemLayout, parent, false)
         // Only a change of photo should assemble itself, not the photo already on show.
-        if (!shownYet) (item as? ViewGroup)?.layoutAnimation = null
+        if (!shownYet) item.findViewById<ViewGroup>(R.id.pieces)?.layoutAnimation = null
         shownYet = true
         motion.cut(slots[position]).forEachIndexed { i, piece ->
             item.findViewById<ImageView>(Motion.PIECE_IDS[i]).setImageBitmap(piece)

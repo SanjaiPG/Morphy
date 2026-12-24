@@ -23,6 +23,9 @@ import com.example.morphy.domain.model.WidgetConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,19 +61,13 @@ object WidgetUpdater {
         if (stamps(context).getString("$widgetId", null) != stampFor(context, widgetId)) apply(context, widgetId)
     }
 
-    suspend fun step(context: Context, widgetId: Int, forward: Boolean) = locked(widgetId) {
+    /** [shown] is the photo that was tapped; an animated widget moves on without telling this app. */
+    suspend fun step(context: Context, widgetId: Int, forward: Boolean, shown: Int? = null) = locked(widgetId) {
         val config = configFor(context, widgetId)
-        val photos = config.displayPhotos()
-        if (photos.size < 2) return@locked
-        if (config.isAnimated) {
-            // The photos are already in the launcher: this only asks it to play the next change.
-            val views = RemoteViews(context.packageName, Motion.of(config.effect).widgetLayout)
-            val flipper = flipperId(config.interval)
-            if (forward) views.showNext(flipper) else views.showPrevious(flipper)
-            AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(widgetId, views)
-        } else {
-            advance(context, config, if (forward) 1 else -1)
-        }
+        val size = config.displayPhotos().size
+        if (size < 2) return@locked
+        val from = Math.floorMod(shown ?: config.currentIndex, size)
+        advance(context, config.copy(currentIndex = from), if (forward) 1 else -1, from)
     }
 
     /** The timed change: the next still, or the next part of the album for an animated loop. */
@@ -88,16 +85,17 @@ object WidgetUpdater {
 
     fun forget(context: Context, widgetId: Int) {
         WorkManager.getInstance(context).cancelUniqueWork(workName(widgetId))
-        stamps(context).edit { remove("$widgetId") }
+        stamps(context).edit { remove("$widgetId").remove("alt$widgetId") }
     }
 
-    private suspend fun advance(context: Context, config: WidgetConfig, by: Int) {
+    private suspend fun advance(context: Context, config: WidgetConfig, by: Int, from: Int? = null) {
         val index = Math.floorMod(config.currentIndex + by, config.displayPhotos().size)
         WidgetPreferencesRepository.getInstance(context).updateCurrentIndex(config.widgetId, index)
-        draw(context, config.copy(currentIndex = index))
+        draw(context, config.copy(currentIndex = index), from)
     }
 
-    private suspend fun draw(context: Context, config: WidgetConfig) {
+    /** Animated widgets play the change from photo [from] when it is given. */
+    private suspend fun draw(context: Context, config: WidgetConfig, from: Int? = null) {
         val id = config.widgetId
         val stamp = stampFor(context, id)
         val photos = config.displayPhotos()
@@ -105,7 +103,7 @@ object WidgetUpdater {
             photos.isEmpty() -> RemoteViews(context.packageName, R.layout.widget_empty).apply {
                 setTextViewText(R.id.empty_text, context.getString(R.string.widget_no_photos))
             }
-            config.isAnimated && photos.size > 1 -> animated(context, config, photos)
+            config.isAnimated && photos.size > 1 -> animated(context, config, photos, from)
             else -> still(context, config, photos)
         }
         MorphyWidgetProvider.bindTapZones(context, id, views)
@@ -121,32 +119,47 @@ object WidgetUpdater {
         }
     }
 
-    private suspend fun animated(context: Context, config: WidgetConfig, photos: List<String>): RemoteViews {
+    private suspend fun animated(
+        context: Context,
+        config: WidgetConfig,
+        photos: List<String>,
+        from: Int?
+    ): RemoteViews = coroutineScope {
         val motion = Motion.of(config.effect)
         val batch = batchFor(context, config, photos.size)
-        val views = RemoteViews(context.packageName, motion.widgetLayout)
+        // Reusing a layout would swap photos inside running views, which shows as a flash.
+        val alternate = !stamps(context).getBoolean("alt${config.widgetId}", false)
+        stamps(context).edit { putBoolean("alt${config.widgetId}", alternate) }
+        val views = RemoteViews(context.packageName, if (alternate) motion.alternateLayout else motion.widgetLayout)
         val flipper = flipperId(config.interval)
         RefreshInterval.entries.forEach { pace ->
             val id = flipperId(pace)
             views.setViewVisibility(id, if (id == flipper) View.VISIBLE else View.GONE)
         }
 
-        val first = Math.floorMod(config.currentIndex, photos.size)
-        val firstPhoto = load(context, config, photos[first], batch)
+        val order = loopOrder(Math.floorMod(config.currentIndex, photos.size), from, photos.size, batch.count)
+        val loadable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) order else order.take(1)
+        val loaded = loadable.map { async { load(context, config, photos[it], batch) } }.awaitAll()
         if (motion.inPieces) {
-            views.setImageViewBitmap(R.id.base_photo, firstPhoto)
+            views.setImageViewBitmap(R.id.base_photo, loaded.first())
             views.setViewVisibility(R.id.base_photo, View.VISIBLE)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Sent inside the update itself, so the launcher never has to wait for a photo.
             val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
-            for (offset in 0 until batch.count) {
-                val index = (first + offset) % photos.size
-                val photo = if (offset == 0) firstPhoto else load(context, config, photos[index], batch)
-                items.addItem(index.toLong(), item(context, motion, photo))
+            order.forEachIndexed { i, index ->
+                val item = item(context, motion, loaded[i])
+                item.setOnClickFillInIntent(R.id.item_prev, MorphyWidgetProvider.photoTap(index, forward = false))
+                item.setOnClickFillInIntent(R.id.item_next, MorphyWidgetProvider.photoTap(index, forward = true))
+                items.addItem(index.toLong(), item)
             }
             views.setRemoteAdapter(flipper, items.build())
+            views.setPendingIntentTemplate(flipper, MorphyWidgetProvider.photoTapTemplate(context, config.widgetId))
+            // These lie on top and would catch the taps meant for the photo.
+            views.setViewVisibility(R.id.zone_prev, View.INVISIBLE)
+            views.setViewVisibility(R.id.zone_next, View.INVISIBLE)
+            if (from != null) views.setDisplayedChild(flipper, 1)
         } else {
             val intent = Intent(context, AlbumPhotoService::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, config.widgetId)
@@ -155,8 +168,12 @@ object WidgetUpdater {
             @Suppress("DEPRECATION")
             views.setRemoteAdapter(flipper, intent)
         }
-        return views
+        views
     }
+
+    /** The photos of one loop, led by [from] so that the first change is the one the user asked for. */
+    internal fun loopOrder(start: Int, from: Int?, size: Int, count: Int): List<Int> =
+        (listOfNotNull(from) + List(size.coerceAtMost(count + 1)) { (start + it) % size }).distinct().take(count)
 
     fun item(context: Context, motion: Motion, photo: Bitmap) =
         RemoteViews(context.packageName, motion.itemLayout).apply {
