@@ -1,3 +1,34 @@
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/ic_launcher_foreground">
-    <target android:name="picture" android:animation="@animator/picture_reveal"/>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/launch_picture_vector">
+    <target android:name="left"><aapt:attr name="android:animation">
+        <set>
+            <objectAnimator android:propertyName="translateX" android:valueFrom="-11" android:valueTo="0"
+                android:valueType="floatType" android:duration="420" android:startOffset="60"
+                android:interpolator="@android:interpolator/overshoot" />
+            <objectAnimator android:propertyName="rotation" android:valueFrom="-14" android:valueTo="0"
+                android:valueType="floatType" android:duration="420" android:startOffset="60"
+                android:interpolator="@android:interpolator/decelerate_cubic" />
+        </set>
+    </aapt:attr></target>
+    <target android:name="right"><aapt:attr name="android:animation">
+        <set>
+            <objectAnimator android:propertyName="translateX" android:valueFrom="11" android:valueTo="0"
+                android:valueType="floatType" android:duration="420" android:startOffset="60"
+                android:interpolator="@android:interpolator/overshoot" />
+            <objectAnimator android:propertyName="rotation" android:valueFrom="14" android:valueTo="0"
+                android:valueType="floatType" android:duration="420" android:startOffset="60"
+                android:interpolator="@android:interpolator/decelerate_cubic" />
+        </set>
+    </aapt:attr></target>
+    <target android:name="sun"><aapt:attr name="android:animation">
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1"
+                android:valueType="floatType" android:duration="220" android:startOffset="380"
+                android:interpolator="@android:interpolator/overshoot" />
+            <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1"
+                android:valueType="floatType" android:duration="220" android:startOffset="380"
+                android:interpolator="@android:interpolator/overshoot" />
+        </set>
+    </aapt:attr></target>
 </animated-vector>

@@ -10,10 +10,13 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.morphy.domain.model.FrameStyle
 import com.example.morphy.domain.model.PhotoFilter
 import com.example.morphy.domain.model.RefreshInterval
+import com.example.morphy.domain.model.RotationInterval
 import com.example.morphy.domain.model.TransitionEffect
 import com.example.morphy.domain.model.WidgetConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -39,13 +42,6 @@ class WidgetPreferencesRepository private constructor(private val context: Conte
     private suspend fun resolveAlbum(config: WidgetConfig): WidgetConfig {
         val bucket = config.bucketId ?: return config
         return config.copy(photoUris = GalleryAlbumRepository.albumPhotos(context, bucket))
-    }
-
-    fun observeWidgetConfig(widgetId: Int): Flow<WidgetConfig?> {
-        val key = widgetKey(widgetId)
-        return safePrefsFlow.map { prefs ->
-            prefs[key]?.let { decodeConfig(it, widgetId) }?.let { resolveAlbum(it) }
-        }
     }
 
     suspend fun getWidgetConfig(widgetId: Int): WidgetConfig? {
@@ -81,43 +77,44 @@ class WidgetPreferencesRepository private constructor(private val context: Conte
         }
     }
 
-    fun observeAllWidgetConfigs(): Flow<List<WidgetConfig>> {
-        return safePrefsFlow.map { prefs ->
-            extractAllConfigs(prefs)
-        }
-    }
+    /**
+     * Emits only when a widget's own settings or the gallery change. Studio edits share the same
+     * preferences file, so without the distinct check each tap there would re-read every album.
+     */
+    fun observeAllWidgetConfigs(): Flow<List<WidgetConfig>> =
+        safePrefsFlow
+            .map { prefs -> decodeAllConfigs(prefs) }
+            .distinctUntilChanged()
+            .combine(GalleryAlbumRepository.changes) { configs, _ -> configs }
+            .map { configs -> configs.map { resolveAlbum(it) } }
+            .distinctUntilChanged()
 
-    suspend fun getAllWidgetConfigs(): List<WidgetConfig> {
-        return extractAllConfigs(safePrefsFlow.first())
-    }
+    fun observeStudioConfig(): Flow<WidgetConfig> =
+        safePrefsFlow
+            .map { prefs -> prefs[STUDIO_KEY] }
+            .distinctUntilChanged()
+            .combine(GalleryAlbumRepository.changes) { raw, _ -> raw }
+            .map { raw -> resolveAlbum(decodeStudio(raw)) }
+            .distinctUntilChanged()
 
-    fun observeStudioConfig(): Flow<WidgetConfig> {
-        return safePrefsFlow.map { prefs ->
-            prefs[STUDIO_KEY]?.let { decodeConfig(it, WidgetConfig.STUDIO_DEFAULT_WIDGET_ID) }?.let { resolveAlbum(it) }
-                ?: defaultStudioConfig()
-        }
-    }
+    suspend fun getStudioConfig(): WidgetConfig = resolveAlbum(decodeStudio(safePrefsFlow.first()[STUDIO_KEY]))
 
-    suspend fun getStudioConfig(): WidgetConfig {
-        val prefs = safePrefsFlow.first()
-        return prefs[STUDIO_KEY]?.let { decodeConfig(it, WidgetConfig.STUDIO_DEFAULT_WIDGET_ID) }?.let { resolveAlbum(it) }
-            ?: defaultStudioConfig()
-    }
+    private fun decodeStudio(raw: String?): WidgetConfig =
+        raw?.let { decodeConfig(it, WidgetConfig.STUDIO_DEFAULT_WIDGET_ID) } ?: defaultStudioConfig()
 
     suspend fun updateStudioConfig(transform: (WidgetConfig) -> WidgetConfig) {
         dataStore.edit { prefs ->
-            val current = prefs[STUDIO_KEY]?.let { decodeConfig(it, WidgetConfig.STUDIO_DEFAULT_WIDGET_ID) }
-                ?: defaultStudioConfig()
+            val current = decodeStudio(prefs[STUDIO_KEY])
             prefs[STUDIO_KEY] = encodeConfig(transform(current))
         }
     }
 
-    private suspend fun extractAllConfigs(prefs: Preferences): List<WidgetConfig> {
+    private fun decodeAllConfigs(prefs: Preferences): List<WidgetConfig> {
         return prefs.asMap().entries.mapNotNull { (key, value) ->
             val name = key.name
             if (name.startsWith(WIDGET_KEY_PREFIX) && value is String) {
                 val id = name.removePrefix(WIDGET_KEY_PREFIX).toIntOrNull() ?: return@mapNotNull null
-                decodeConfig(value, id)?.let { resolveAlbum(it) }
+                decodeConfig(value, id)
             } else {
                 null
             }
@@ -135,8 +132,8 @@ class WidgetPreferencesRepository private constructor(private val context: Conte
             put("effect", config.effect.name)
             put("frameStyle", config.frameStyle.name)
             put("photoFilter", config.photoFilter.name)
-
             put("interval", config.interval.name)
+            put("rotation", config.rotation.name)
         }
         return json.toString()
     }
@@ -163,8 +160,8 @@ class WidgetPreferencesRepository private constructor(private val context: Conte
                 effect = enumOrDefault(json.optString("effect"), TransitionEffect.GRID_REVEAL),
                 frameStyle = enumOrDefault(json.optString("frameStyle"), FrameStyle.ROUNDED_SQUIRCLE),
                 photoFilter = enumOrDefault(json.optString("photoFilter"), PhotoFilter.ORIGINAL),
-
-                interval = enumOrDefault(json.optString("interval"), RefreshInterval.BALANCED)
+                interval = enumOrDefault(json.optString("interval"), RefreshInterval.BALANCED),
+                rotation = enumOrDefault(json.optString("rotation"), RotationInterval.QUARTER_HOUR)
             )
         }.getOrNull()
     }
@@ -173,19 +170,10 @@ class WidgetPreferencesRepository private constructor(private val context: Conte
         return runCatching { enumValueOf<T>(name) }.getOrDefault(default)
     }
 
-    private fun defaultStudioConfig(): WidgetConfig {
-        return WidgetConfig(
-            widgetId = WidgetConfig.STUDIO_DEFAULT_WIDGET_ID,
-            photoUris = emptyList(),
-            albumName = "",
-            currentIndex = 0,
-            effect = TransitionEffect.PHOTO,
-            frameStyle = FrameStyle.ROUNDED_SQUIRCLE,
-            photoFilter = PhotoFilter.ORIGINAL,
-
-            interval = RefreshInterval.BALANCED
-        )
-    }
+    private fun defaultStudioConfig() = WidgetConfig(
+        widgetId = WidgetConfig.STUDIO_DEFAULT_WIDGET_ID,
+        effect = TransitionEffect.JIGSAW_DUOTONE
+    )
 
     companion object {
         private const val WIDGET_KEY_PREFIX = "widget_config_"

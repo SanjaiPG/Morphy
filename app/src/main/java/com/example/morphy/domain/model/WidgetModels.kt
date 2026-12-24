@@ -4,52 +4,52 @@ enum class TransitionEffect(
     val displayName: String,
     val subtitle: String
 ) {
-    PHOTO("Photo", "Still photo"),
-    GRID_REVEAL("Grid Reveal", "Organic BFS cluster tile flood"),
-    NESTED_ZOOM_BLUR("Zoom Blur", "Nested zoom-through radial blur"),
-    JIGSAW_DUOTONE("Jigsaw Duotone", "Interlocking puzzle & palette shift")
+    PHOTO("Still", "One photo at a time, no animation"),
+    DISSOLVE("Dissolve", "A slow, soft crossfade"),
+    GRID_REVEAL("Tiles", "Small tiles spread across the photo"),
+    JIGSAW_DUOTONE("Jigsaw", "Two-tone puzzle pieces lock into place"),
+    NESTED_ZOOM_BLUR("Zoom", "Dive through one photo into the next"),
+    IRIS("Iris", "The next photo opens from the centre"),
+    BLINDS("Blinds", "Slats sweep across one by one")
 }
 
 enum class FrameStyle(val displayName: String) {
     FULL_BLEED("Full"),
-    ROUNDED_SQUIRCLE("Rounded")
+    ROUNDED_SQUIRCLE("Rounded"),
+    CIRCLE("Circle"),
+    PRINT("Print")
 }
 
 enum class PhotoFilter(val displayName: String) {
     ORIGINAL("Original"),
-    MONOCHROME_BW("B&W"),
+    VIVID("Vivid"),
+    FILM_CONTRAST("Film"),
+    FADED("Faded"),
+    COOL("Cool"),
     VINTAGE_SEPIA("Sepia"),
-    FILM_CONTRAST("Film")
+    MONOCHROME_BW("B&W")
 }
 
+/** Length of one animated photo cycle: a hold on the photo followed by its transition. */
 enum class RefreshInterval(
     val displayName: String,
     val shortLabel: String,
     val flipIntervalMs: Int,
-    val transitionFrames: Int,
-    val minutes: Long
+    val transitionFrames: Int
 ) {
-    FAST(
-        displayName = "Fast (2s)",
-        shortLabel = "2s",
-        flipIntervalMs = 40,
-        transitionFrames = 50,
-        minutes = 15L
-    ),
-    BALANCED(
-        displayName = "Balanced (3s)",
-        shortLabel = "3s",
-        flipIntervalMs = 40,
-        transitionFrames = 75,
-        minutes = 15L
-    ),
-    RELAXED(
-        displayName = "Relaxed (4s)",
-        shortLabel = "4s",
-        flipIntervalMs = 40,
-        transitionFrames = 100,
-        minutes = 15L
-    )
+    FAST("Quick", "2s", flipIntervalMs = 40, transitionFrames = 50),
+    BALANCED("Steady", "3s", flipIntervalMs = 40, transitionFrames = 75),
+    RELAXED("Slow", "4s", flipIntervalMs = 40, transitionFrames = 100);
+
+    val cycleMs: Int get() = flipIntervalMs * transitionFrames
+}
+
+/** How often a [TransitionEffect.PHOTO] widget moves on by itself. WorkManager's floor is 15 minutes. */
+enum class RotationInterval(val displayName: String, val minutes: Long) {
+    QUARTER_HOUR("15 min", 15L),
+    HOURLY("1 hour", 60L),
+    SIX_HOURS("6 hours", 360L),
+    DAILY("Daily", 1440L)
 }
 
 data class GalleryAlbum(
@@ -69,14 +69,30 @@ data class WidgetConfig(
     val effect: TransitionEffect = TransitionEffect.PHOTO,
     val frameStyle: FrameStyle = FrameStyle.ROUNDED_SQUIRCLE,
     val photoFilter: PhotoFilter = PhotoFilter.ORIGINAL,
-
-    val interval: RefreshInterval = RefreshInterval.BALANCED
+    val interval: RefreshInterval = RefreshInterval.BALANCED,
+    val rotation: RotationInterval = RotationInterval.QUARTER_HOUR
 ) {
-    fun orderedPhotos(): List<String> = if (shufflePhotos) photoUris.shuffled(kotlin.random.Random(widgetId.toLong() * 31 + (bucketId ?: 0L))) else photoUris
+    val isAnimated: Boolean get() = effect != TransitionEffect.PHOTO
+
+    /** The chosen album exists but holds nothing we are allowed to read. */
+    val isAlbumUnreadable: Boolean get() = bucketId != null && photoUris.isEmpty()
+
+    fun orderedPhotos(): List<String> =
+        if (shufflePhotos) {
+            photoUris.shuffled(kotlin.random.Random(widgetId.toLong() * 31 + (bucketId ?: 0L)))
+        } else {
+            photoUris
+        }
+
+    /** What is actually shown: the user's photos, or the built-in scenes when none are chosen. */
+    fun displayPhotos(): List<String> = when {
+        photoUris.isNotEmpty() -> orderedPhotos()
+        bucketId == null -> SAMPLE_URIS
+        else -> emptyList()
+    }
 
     companion object {
         const val STUDIO_DEFAULT_WIDGET_ID = -1
-        const val MAX_FLIPPER_LOOP_PHOTOS = 3
 
         val SAMPLE_URIS = listOf(
             "sample://aurora",

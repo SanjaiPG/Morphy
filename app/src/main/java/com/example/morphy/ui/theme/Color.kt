@@ -2,16 +2,20 @@ package com.example.morphy.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Score-inspired Crisp Light Editorial Palette
-val ScoreWhite = Color(0xFFFAF9F6)
-val ScoreSurface = Color(0xFFF1F1ED)
-val ScoreSurfaceDeep = Color(0xFFDBE2DB)
-val ScoreBorder = Color(0xFFD6DAD3)
+// The two halves of the app icon. Everything else is a blue-tinted neutral, so photos carry the colour.
+val Ultramarine = Color(0xFF2438C9)
+val Marigold = Color(0xFFFFB21E)
 
-val ScoreInk = Color(0xFF203E34)
-val ScoreMuted = Color(0xFF55645E)
-val ScoreSubtle = Color(0xFF6D7870)
+val Ink = Color(0xFF14162B)
+val Slate = Color(0xFF5A5F7A)
+val Line = Color(0xFFC9CDDF)
+val Mist = Color(0xFFE6E8F2)
+val Paper = Color(0xFFF4F5F9)
 
-val ScoreLime = Color(0xFFD1E5D6)
-val ScoreLimeDark = Color(0xFF326147)
-val ScoreCrimson = Color(0xFF95513F)
+val Night = Color(0xFF0F1120)
+val NightRaised = Color(0xFF1A1D31)
+val NightMist = Color(0xFF262A43)
+val NightLine = Color(0xFF3B4062)
+val NightSlate = Color(0xFFA9AEC8)
+val NightInk = Color(0xFFE9EAF6)
+val Periwinkle = Color(0xFFAEB8FF)

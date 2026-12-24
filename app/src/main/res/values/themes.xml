@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.Morphy" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#FAF9F6</item>
-        <item name="android:colorBackground">#FAF9F6</item>
+    <style name="Theme.Morphy" parent="Theme.Morphy.Base">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorBackground">@color/window_background</item>
     </style>
+    <style name="Theme.Morphy.Base" parent="android:Theme.Material.Light.NoActionBar" />
     <style name="Theme.Morphy.Launch" parent="Theme.Morphy">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>

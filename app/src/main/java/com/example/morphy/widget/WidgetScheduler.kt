@@ -7,7 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import com.example.morphy.domain.model.RefreshInterval
+import com.example.morphy.domain.model.RotationInterval
 import com.example.morphy.domain.model.WidgetConfig
 import java.util.concurrent.TimeUnit
 
@@ -21,11 +21,19 @@ object WidgetScheduler {
     private fun periodicWorkName(widgetId: Int) = "morphy_periodic_$widgetId"
     private fun burstWorkName(widgetId: Int) = "morphy_burst_$widgetId"
 
-    fun schedulePeriodic(
+    /** Redraws a widget whose settings changed and brings its automatic rotation in line with them. */
+    fun apply(context: Context, config: WidgetConfig) {
+        triggerTransitionNow(context, config.widgetId, DIRECTION_NONE)
+        // Animated widgets loop by themselves; only stills need waking up to change.
+        val photoCount = if (config.isAnimated) 1 else config.displayPhotos().size
+        schedulePeriodic(context, config.widgetId, config.rotation, photoCount)
+    }
+
+    private fun schedulePeriodic(
         context: Context,
         widgetId: Int,
-        interval: RefreshInterval,
-        photoCount: Int = WidgetConfig.SAMPLE_URIS.size
+        interval: RotationInterval,
+        photoCount: Int
     ) {
         val wm = WorkManager.getInstance(context.applicationContext)
         if (photoCount < 2) {

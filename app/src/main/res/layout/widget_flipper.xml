@@ -10,7 +10,7 @@
         android:autoStart="true"
         android:flipInterval="40" />
 
-    <ImageView android:id="@+id/empty_frame" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_placeholder" android:scaleType="centerCrop" />
+    <ImageView android:id="@+id/empty_frame" android:importantForAccessibility="no" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_placeholder" android:scaleType="centerCrop" />
     <include layout="@layout/widget_controls" />
 
 

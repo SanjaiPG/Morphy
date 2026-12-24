@@ -13,12 +13,10 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
-import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Bundle
-import androidx.core.graphics.withSave
 import androidx.exifinterface.media.ExifInterface
 import coil.imageLoader
 import coil.request.ImageRequest
@@ -26,10 +24,12 @@ import coil.request.SuccessResult
 import coil.size.Scale
 import com.example.morphy.domain.model.FrameStyle
 import com.example.morphy.domain.model.PhotoFilter
+import com.example.morphy.render.FrameRenderer
+import com.example.morphy.render.drawPhoto
+import com.example.morphy.render.photoPaint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
-import kotlin.math.min
 
 class ImageProcessor(context: Context) {
 
@@ -69,25 +69,53 @@ class ImageProcessor(context: Context) {
         return targetW to targetH
     }
 
+    /** The photo cropped to [width] x [height] with its filter applied, ready for a transition to use. */
+    suspend fun loadPhoto(
+        uriString: String,
+        width: Int,
+        height: Int,
+        photoFilter: PhotoFilter
+    ): Bitmap = withContext(Dispatchers.IO) {
+        val source = loadSourceBitmap(uriString, width, height)
+        if (photoFilter == PhotoFilter.ORIGINAL && source.width == width && source.height == height) {
+            source.prepareToDraw()
+            return@withContext source
+        }
+        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = colorMatrixFor(photoFilter)?.let { ColorMatrixColorFilter(it) }
+        }
+        val scale = max(width / source.width.toFloat(), height / source.height.toFloat())
+        val matrix = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate((width - source.width * scale) * 0.5f, (height - source.height * scale) * 0.5f)
+        }
+        Canvas(output).drawBitmap(source, matrix, paint)
+        // Uploads ahead of the first draw, so swapping photos does not stall a frame.
+        output.prepareToDraw()
+        output
+    }
+
+    /** A finished still: photo, filter and frame. */
     suspend fun loadAndFramePhoto(
         uriString: String,
         targetWidth: Int,
         targetHeight: Int,
         frameStyle: FrameStyle,
         photoFilter: PhotoFilter
-    ): Bitmap = withContext(Dispatchers.IO) {
-        val rawBitmap = loadSourceBitmap(uriString, targetWidth, targetHeight)
-        val framed = applyFrameAndFilter(
-            source = rawBitmap,
-            targetWidth = targetWidth,
-            targetHeight = targetHeight,
-            frameStyle = frameStyle,
-            photoFilter = photoFilter
-        )
-        if (rawBitmap !== framed && !rawBitmap.isRecycled) {
-            rawBitmap.recycle()
+    ): Bitmap {
+        val window = FrameRenderer.windowFor(frameStyle, targetWidth, targetHeight)
+        val photo = loadPhoto(uriString, window.width, window.height, photoFilter)
+        return withContext(Dispatchers.Default) { framePhoto(photo, targetWidth, targetHeight, frameStyle) }
+    }
+
+    fun framePhoto(photo: Bitmap, width: Int, height: Int, frameStyle: FrameStyle): Bitmap {
+        if (frameStyle == FrameStyle.FULL_BLEED) return photo
+        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        FrameRenderer(frameStyle).draw(Canvas(output), width, height) { canvas, w, h ->
+            canvas.drawPhoto(photo, w, h, photoPaint())
         }
-        framed
+        return output
     }
 
     private suspend fun loadSourceBitmap(
@@ -105,14 +133,15 @@ class ImageProcessor(context: Context) {
             .size(targetWidth, targetHeight)
             .scale(Scale.FILL)
             .diskCachePolicy(coil.request.CachePolicy.DISABLED)
+            // Kept out of the shared cache so large frames do not push out the thumbnails.
+            .memoryCachePolicy(coil.request.CachePolicy.DISABLED)
             .allowHardware(false)
             .build()
 
         val result = runCatching { imageLoader.execute(request) }.getOrNull()
         val drawableBitmap = (result as? SuccessResult)?.drawable as? BitmapDrawable
         if (drawableBitmap?.bitmap != null) {
-            val bmp = drawableBitmap.bitmap
-            return bmp.copy(Bitmap.Config.ARGB_8888, false)
+            return drawableBitmap.bitmap
         }
 
         // Fallback via ContentResolver + BitmapFactory with EXIF orientation
@@ -185,135 +214,6 @@ class ImageProcessor(context: Context) {
                 }
             } ?: 0f
         }.getOrDefault(0f)
-    }
-
-    private fun applyFrameAndFilter(
-        source: Bitmap,
-        targetWidth: Int,
-        targetHeight: Int,
-        frameStyle: FrameStyle,
-        photoFilter: PhotoFilter
-    ): Bitmap {
-        val output = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        val filterPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = createColorFilter(photoFilter)
-        }
-
-        when (frameStyle) {
-            FrameStyle.FULL_BLEED -> {
-                drawCenterCroppedBitmap(
-                    canvas = canvas,
-                    source = source,
-                    destRect = RectF(0f, 0f, targetWidth.toFloat(), targetHeight.toFloat()),
-                    paint = filterPaint
-                )
-            }
-
-            FrameStyle.ROUNDED_SQUIRCLE -> {
-                val destRect = RectF(0f, 0f, targetWidth.toFloat(), targetHeight.toFloat())
-                val radius = min(targetWidth, targetHeight) * 0.14f
-                val clipPath = Path().apply {
-                    addRoundRect(destRect, radius, radius, Path.Direction.CW)
-                }
-                canvas.withSave {
-                    clipPath(clipPath)
-                    drawCenterCroppedBitmap(
-                        canvas = this,
-                        source = source,
-                        destRect = destRect,
-                        paint = filterPaint
-                    )
-                }
-                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = max(2f, min(targetWidth, targetHeight) * 0.008f)
-                    color = Color.argb(46, 255, 255, 255)
-                }
-                canvas.drawRoundRect(
-                    RectF(
-                        borderPaint.strokeWidth * 0.5f,
-                        borderPaint.strokeWidth * 0.5f,
-                        targetWidth - borderPaint.strokeWidth * 0.5f,
-                        targetHeight - borderPaint.strokeWidth * 0.5f
-                    ),
-                    radius,
-                    radius,
-                    borderPaint
-                )
-            }
-
-        }
-        return output
-    }
-
-    private fun drawCenterCroppedBitmap(
-        canvas: Canvas,
-        source: Bitmap,
-        destRect: RectF,
-        paint: Paint
-    ) {
-        val srcW = source.width.toFloat().coerceAtLeast(1f)
-        val srcH = source.height.toFloat().coerceAtLeast(1f)
-        val dstW = destRect.width().coerceAtLeast(1f)
-        val dstH = destRect.height().coerceAtLeast(1f)
-
-        val scale = max(dstW / srcW, dstH / srcH)
-        val dx = destRect.left + (dstW - srcW * scale) * 0.5f
-        val dy = destRect.top + (dstH - srcH * scale) * 0.5f
-
-        val matrix = Matrix().apply {
-            setScale(scale, scale)
-            postTranslate(dx, dy)
-        }
-        canvas.withSave {
-            clipRect(destRect)
-            drawBitmap(source, matrix, paint)
-        }
-    }
-
-    private fun createColorFilter(photoFilter: PhotoFilter): ColorMatrixColorFilter? {
-        return when (photoFilter) {
-            PhotoFilter.ORIGINAL -> null
-
-            PhotoFilter.MONOCHROME_BW -> {
-                val cm = ColorMatrix().apply { setSaturation(0f) }
-                val contrast = ColorMatrix(
-                    floatArrayOf(
-                        1.15f, 0f, 0f, 0f, -16f,
-                        0f, 1.15f, 0f, 0f, -16f,
-                        0f, 0f, 1.15f, 0f, -16f,
-                        0f, 0f, 0f, 1f, 0f
-                    )
-                )
-                cm.postConcat(contrast)
-                ColorMatrixColorFilter(cm)
-            }
-
-            PhotoFilter.VINTAGE_SEPIA -> {
-                val cm = ColorMatrix(
-                    floatArrayOf(
-                        0.393f, 0.769f, 0.189f, 0f, 0f,
-                        0.349f, 0.686f, 0.168f, 0f, 0f,
-                        0.272f, 0.534f, 0.131f, 0f, 0f,
-                        0f, 0f, 0f, 1f, 0f
-                    )
-                )
-                ColorMatrixColorFilter(cm)
-            }
-
-            PhotoFilter.FILM_CONTRAST -> {
-                val cm = ColorMatrix(
-                    floatArrayOf(
-                        1.22f, 0.04f, -0.02f, 0f, -14f,
-                        0.02f, 1.16f, 0.02f, 0f, -10f,
-                        -0.02f, 0.04f, 1.18f, 0f, -6f,
-                        0f, 0f, 0f, 1f, 0f
-                    )
-                )
-                ColorMatrixColorFilter(cm)
-            }
-        }
     }
 
     private fun generateSamplePhoto(uriString: String, width: Int, height: Int): Bitmap {
@@ -454,7 +354,75 @@ class ImageProcessor(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_WIDGET_SIZE = 540
+        /** Shared with the studio's filter thumbnails, so they always match the result. */
+        fun colorMatrixFor(photoFilter: PhotoFilter): ColorMatrix? = when (photoFilter) {
+            PhotoFilter.ORIGINAL -> null
+
+            PhotoFilter.VIVID -> ColorMatrix().apply {
+                setSaturation(1.35f)
+                postConcat(contrast(1.08f))
+            }
+
+            PhotoFilter.FILM_CONTRAST -> ColorMatrix(
+                floatArrayOf(
+                    1.22f, 0.04f, -0.02f, 0f, -14f,
+                    0.02f, 1.16f, 0.02f, 0f, -10f,
+                    -0.02f, 0.04f, 1.18f, 0f, -6f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+
+            PhotoFilter.FADED -> ColorMatrix().apply {
+                setSaturation(0.72f)
+                postConcat(
+                    ColorMatrix(
+                        floatArrayOf(
+                            0.82f, 0f, 0f, 0f, 36f,
+                            0f, 0.82f, 0f, 0f, 33f,
+                            0f, 0f, 0.80f, 0f, 38f,
+                            0f, 0f, 0f, 1f, 0f
+                        )
+                    )
+                )
+            }
+
+            PhotoFilter.COOL -> ColorMatrix(
+                floatArrayOf(
+                    0.90f, 0f, 0f, 0f, 0f,
+                    0f, 1.00f, 0f, 0f, 2f,
+                    0f, 0f, 1.14f, 0f, 8f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+
+            PhotoFilter.VINTAGE_SEPIA -> ColorMatrix(
+                floatArrayOf(
+                    0.393f, 0.769f, 0.189f, 0f, 0f,
+                    0.349f, 0.686f, 0.168f, 0f, 0f,
+                    0.272f, 0.534f, 0.131f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+
+            PhotoFilter.MONOCHROME_BW -> ColorMatrix().apply {
+                setSaturation(0f)
+                postConcat(contrast(1.15f))
+            }
+        }
+
+        private fun contrast(amount: Float): ColorMatrix {
+            val shift = (1f - amount) * 127.5f
+            return ColorMatrix(
+                floatArrayOf(
+                    amount, 0f, 0f, 0f, shift,
+                    0f, amount, 0f, 0f, shift,
+                    0f, 0f, amount, 0f, shift,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        }
+
+        private const val DEFAULT_WIDGET_SIZE = 540
         private const val MIN_WIDGET_SIZE = 320
         private const val MAX_WIDGET_SIZE = 720
 

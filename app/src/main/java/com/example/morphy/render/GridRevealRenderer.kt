@@ -2,99 +2,49 @@ package com.example.morphy.render
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import androidx.core.graphics.withSave
-import kotlin.math.PI
-import kotlin.math.sin
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
+/** Tiles of the next photo spread outward from a few random starting points, each fading in. */
 class GridRevealRenderer(
     private val rows: Int = 10,
     private val cols: Int = 10,
-    private val density: Float = 2.5f,
     seed: Long = 42L
 ) : TransitionRenderer {
 
     private val thresholds: Array<FloatArray> = buildClusterThresholds(rows, cols, seed)
-    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val gridLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x26FFFFFF
-        style = Paint.Style.STROKE
-        strokeWidth = 1.4f * density
-    }
-    private val revealPath = Path()
+    private val paint = photoPaint()
+    // Tiles meet on whole pixels, so antialiasing would only draw faint seams between them.
+    private val fill = PhotoFill().apply { paint.isAntiAlias = false }
 
-    override fun renderFrame(canvas: Canvas, photoA: Bitmap, photoB: Bitmap, progress: Float) {
-        val p = progress.coerceIn(0f, 1f)
-        val width = canvas.width.toFloat()
-        val height = canvas.height.toFloat()
-        if (width <= 0f || height <= 0f) return
-
-        if (p <= 0f) {
-            drawFullBitmap(canvas, photoA, width, height)
+    override fun renderFrame(canvas: Canvas, photoA: Bitmap, photoB: Bitmap, progress: Float, width: Int, height: Int) {
+        if (progress >= 1f) {
+            canvas.drawPhoto(photoB, width, height, paint)
             return
         }
-        if (p >= 1f) {
-            drawFullBitmap(canvas, photoB, width, height)
-            return
-        }
+        canvas.drawPhoto(photoA, width, height, paint)
+        if (progress <= 0f) return
 
-        // Base layer: photoA
-        drawFullBitmap(canvas, photoA, width, height)
-
-        // Build unified clip path for all revealed cells
-        revealPath.reset()
-        val cellW = width / cols
-        val cellH = height / rows
+        val tilePaint = fill.use(photoB, width, height)
         for (r in 0 until rows) {
-            val top = r * cellH
-            val bottom = if (r == rows - 1) height else (r + 1) * cellH
+            val top = (r * height / rows.toFloat()).roundToInt().toFloat()
+            val bottom = ((r + 1) * height / rows.toFloat()).roundToInt().toFloat()
             for (c in 0 until cols) {
-                if (thresholds[r][c] <= p) {
-                    val left = c * cellW
-                    val right = if (c == cols - 1) width else (c + 1) * cellW
-                    revealPath.addRect(left, top, right, bottom, Path.Direction.CW)
-                }
+                val settled = settle(progress, thresholds[r][c], TILE_SPAN)
+                if (settled <= 0f) continue
+                val left = (c * width / cols.toFloat()).roundToInt().toFloat()
+                val right = ((c + 1) * width / cols.toFloat()).roundToInt().toFloat()
+                val inset = (right - left) * 0.18f * (1f - settled)
+                tilePaint.alpha = (settled * 255).toInt()
+                canvas.drawRect(left + inset, top + inset, right - inset, bottom - inset, tilePaint)
             }
         }
-
-        if (!revealPath.isEmpty) {
-            canvas.withSave {
-                clipPath(revealPath)
-                drawFullBitmap(this, photoB, width, height)
-            }
-        }
-
-        // Smoothly fade translucent grid lines in and out across the transition
-        val lineAlpha = (sin(p * PI).toFloat() * 0x36).toInt().coerceIn(0, 0x36)
-        if (lineAlpha > 1) {
-            gridLinePaint.alpha = lineAlpha
-            for (c in 1 until cols) {
-                val x = c * cellW
-                canvas.drawLine(x, 0f, x, height, gridLinePaint)
-            }
-            for (r in 1 until rows) {
-                val y = r * cellH
-                canvas.drawLine(0f, y, width, y, gridLinePaint)
-            }
-        }
-    }
-
-    private fun drawFullBitmap(canvas: Canvas, bitmap: Bitmap, width: Float, height: Float) {
-        if (bitmap.width.toFloat() == width && bitmap.height.toFloat() == height) {
-            canvas.drawBitmap(bitmap, 0f, 0f, bitmapPaint)
-        } else {
-            val sx = width / bitmap.width.coerceAtLeast(1)
-            val sy = height / bitmap.height.coerceAtLeast(1)
-            canvas.withSave {
-                scale(sx, sy)
-                drawBitmap(bitmap, 0f, 0f, bitmapPaint)
-            }
-        }
+        tilePaint.alpha = 255
     }
 
     companion object {
+        private const val TILE_SPAN = 0.16f
+
         internal fun buildClusterThresholds(
             rows: Int,
             cols: Int,

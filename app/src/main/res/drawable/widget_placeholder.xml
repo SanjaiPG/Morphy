@@ -1,4 +1,4 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape><corners android:radius="12dp"/><solid android:color="#203E34"/></shape></item>
-    <item android:width="64dp" android:height="64dp" android:gravity="center" android:drawable="@drawable/ic_launcher_foreground"/>
+    <item><shape><corners android:radius="16dp" /><solid android:color="@color/ultramarine" /></shape></item>
+    <item android:width="96dp" android:height="96dp" android:gravity="center" android:drawable="@drawable/ic_launcher_foreground" />
 </layer-list>

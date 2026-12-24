@@ -5,19 +5,18 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import androidx.core.graphics.withSave
-import kotlin.math.PI
 import kotlin.math.min
-import kotlin.math.sin
 import kotlin.random.Random
 
+/** Two-tone puzzle pieces of the next photo drop into place, then take on their real colours. */
 class JigsawDuotoneRenderer(
     private val rows: Int = 6,
     private val cols: Int = 6,
-    private val density: Float = 2.5f,
-    private val seed: Long = 42L
+    seed: Long = 42L
 ) : TransitionRenderer {
 
     private val thresholds: Array<FloatArray> =
@@ -33,9 +32,15 @@ class JigsawDuotoneRenderer(
         color = MATTE_BOARD_COLOR
         style = Paint.Style.FILL
     }
-    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val duotonePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val fadeAPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val bitmapPaint = photoPaint()
+    private val fadeAPaint = photoPaint()
+    private val duotone = PhotoFill()
+
+    // Pieces that have landed are drawn as one shape, rebuilt only when another lands.
+    private val landed = Path()
+    private var landedCount = -1
+    private val moving = Path()
+    private val moveMatrix = Matrix()
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x22000000
         style = Paint.Style.FILL
@@ -43,7 +48,6 @@ class JigsawDuotoneRenderer(
     private val pieceEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x36FFFFFF
         style = Paint.Style.STROKE
-        strokeWidth = 1f * density
     }
 
     init {
@@ -60,64 +64,72 @@ class JigsawDuotoneRenderer(
         }
     }
 
-    override fun renderFrame(canvas: Canvas, photoA: Bitmap, photoB: Bitmap, progress: Float) {
+    override fun renderFrame(canvas: Canvas, photoA: Bitmap, photoB: Bitmap, progress: Float, width: Int, height: Int) {
         val p = progress.coerceIn(0f, 1f)
-        val width = canvas.width
-        val height = canvas.height
         if (width <= 0 || height <= 0) return
-
-        val w = width.toFloat()
-        val h = height.toFloat()
-
         if (p <= 0f) {
-            drawScaledBitmap(canvas, photoA, w, h, bitmapPaint)
+            canvas.drawPhoto(photoA, width, height, bitmapPaint)
             return
         }
         if (p >= 1f) {
-            drawScaledBitmap(canvas, photoB, w, h, bitmapPaint)
+            canvas.drawPhoto(photoB, width, height, bitmapPaint)
             return
         }
 
-        // Matte warm off-white board background
-        canvas.drawRect(0f, 0f, w, h, bgPaint)
-
-        // Smoothly fade out photoA during early assembly so frame 0 transitions seamlessly
-        val fadeA = (1f - (p / 0.22f)).coerceIn(0f, 1f)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val fadeA = (1f - p / 0.30f).coerceIn(0f, 1f)
+        if (fadeA < 1f) canvas.drawRect(0f, 0f, w, h, bgPaint)
         if (fadeA > 0.01f) {
             fadeAPaint.alpha = (fadeA * 255).toInt()
-            drawScaledBitmap(canvas, photoA, w, h, fadeAPaint)
+            canvas.drawPhoto(photoA, width, height, fadeAPaint)
         }
 
         val paths = ensurePiecePaths(width, height)
-        duotonePaint.colorFilter = buildDuotoneColorFilter(p)
+        val fill = duotone.use(photoB, width, height)
+        fill.colorFilter = buildDuotoneColorFilter(p)
 
+        val edgeFade = ((1f - p) / 0.10f).coerceIn(0f, 1f)
         val shadowOffset = (min(w, h) * 0.005f).coerceAtLeast(1.5f)
-        val edgeFade = if (p >= 0.90f) ((1f - p) / 0.10f).coerceIn(0f, 1f) else 1f
-        val shadowAlpha = (edgeFade * 0x26 * sin(p * PI).toFloat().coerceAtLeast(0.25f)).toInt().coerceIn(0, 0x28)
-        shadowPaint.alpha = shadowAlpha
-        pieceEdgePaint.alpha = (edgeFade * 0x38).toInt()
+        shadowPaint.alpha = (edgeFade * 0x26).toInt()
+        val edgeAlpha = (edgeFade * 0x38).toInt()
+
+        pieceEdgePaint.strokeWidth = min(w, h) * 0.003f
+        updateLanded(paths, p)
+        canvas.withSave {
+            translate(0f, shadowOffset)
+            drawPath(landed, shadowPaint)
+        }
+        fill.alpha = 255
+        canvas.drawPath(landed, fill)
+        pieceEdgePaint.alpha = edgeAlpha
+        canvas.drawPath(landed, pieceEdgePaint)
 
         for (r in 0 until rows) {
             for (c in 0 until cols) {
-                if (thresholds[r][c] <= p) {
-                    val piecePath = paths[r][c]
+                val settled = settle(p, thresholds[r][c], PIECE_SPAN)
+                if (settled <= 0f || settled >= 1f) continue
+                val away = 1f - settled
+                val scale = 1f + 0.35f * away * away
+                moveMatrix.setScale(scale, scale, (c + 0.5f) * w / cols, (r + 0.5f) * h / rows)
+                moveMatrix.postTranslate(0f, -h * 0.03f * away * away)
+                paths[r][c].transform(moveMatrix, moving)
+                fill.alpha = (min(1f, settled * 2f) * 255).toInt()
+                canvas.drawPath(moving, fill)
+                pieceEdgePaint.alpha = (edgeAlpha * settled).toInt()
+                canvas.drawPath(moving, pieceEdgePaint)
+            }
+        }
+    }
 
-                    if (shadowAlpha > 2) {
-                        canvas.withSave {
-                            translate(0f, shadowOffset)
-                            drawPath(piecePath, shadowPaint)
-                        }
-                    }
-
-                    canvas.withSave {
-                        clipPath(piecePath)
-                        drawScaledBitmap(this, photoB, w, h, duotonePaint)
-                    }
-
-                    if (pieceEdgePaint.alpha > 2) {
-                        canvas.drawPath(piecePath, pieceEdgePaint)
-                    }
-                }
+    private fun updateLanded(paths: Array<Array<Path>>, progress: Float) {
+        val count = thresholds.sumOf { row -> row.count { settle(progress, it, PIECE_SPAN) >= 1f } }
+        if (count == landedCount) return
+        landedCount = count
+        landed.reset()
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                if (settle(progress, thresholds[r][c], PIECE_SPAN) >= 1f) landed.addPath(paths[r][c])
             }
         }
     }
@@ -229,6 +241,7 @@ class JigsawDuotoneRenderer(
         cachedWidth = width
         cachedHeight = height
         piecePaths = paths
+        landedCount = -1
         return paths
     }
 
@@ -273,24 +286,8 @@ class JigsawDuotoneRenderer(
         path.lineTo(x1, y1)
     }
 
-    private fun drawScaledBitmap(
-        canvas: Canvas,
-        bitmap: Bitmap,
-        w: Float,
-        h: Float,
-        paint: Paint
-    ) {
-        if (bitmap.width.toFloat() == w && bitmap.height.toFloat() == h) {
-            canvas.drawBitmap(bitmap, 0f, 0f, paint)
-        } else {
-            canvas.withSave {
-                scale(w / bitmap.width.coerceAtLeast(1), h / bitmap.height.coerceAtLeast(1))
-                drawBitmap(bitmap, 0f, 0f, paint)
-            }
-        }
-    }
-
     companion object {
+        private const val PIECE_SPAN = 0.14f
         private const val MATTE_BOARD_COLOR = 0xFFF4F3EE.toInt()
     }
 }
