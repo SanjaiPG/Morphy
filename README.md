@@ -65,3 +65,7 @@ keyPassword=...
 Then run `sh ./gradlew assembleRelease`. Without a key, the release APK is built unsigned.
 
 **On GitHub:** under Settings → Secrets and variables → Actions, add `KEYSTORE_BASE64` (the `.jks` file encoded as base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. For each release, raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, and push a matching tag such as `v1.0`. GitHub then builds the signed APK and publishes it.
+
+## License
+
+[MIT](LICENSE)
