@@ -2,7 +2,23 @@
 
 [![CI](https://github.com/SanjaiPG/Morphy/actions/workflows/ci.yml/badge.svg)](https://github.com/SanjaiPG/Morphy/actions/workflows/ci.yml)
 
-An Android home-screen widget that shows your photos and changes them with calm animations.
+**Your photos on the home screen, changing with calm animations.**
+
+Morphy is a free Android widget. Pick an album, choose an animation, and add it to your home screen.
+
+<p align="center">
+  <img src="docs/animations.webp" width="720" alt="The Dissolve, Tiles and Blinds animations changing between sample pictures">
+</p>
+
+<p align="center">
+  <img src="docs/home.png" width="240" alt="The main screen with a live preview of the widget">
+  <img src="docs/filters.png" width="240" alt="Choosing a photo filter">
+  <img src="docs/frames.png" width="240" alt="Choosing a frame">
+</p>
+
+<p align="center"><sub>Shown with Morphy's built-in sample pictures.</sub></p>
+
+[Features](#features) · [Install on your phone](#install-on-your-phone) · [Add the widget](#add-the-widget) · [Problems](#problems) · [Privacy](#privacy) · [Build](#build)
 
 ## Features
 
@@ -13,14 +29,52 @@ An Android home-screen widget that shows your photos and changes them with calm 
 - **Separate widgets:** each one keeps its own photos and look.
 - **Tap to control:** the left and right edges change the photo, and the middle opens the editor.
 
+## Install on your phone
+
+You need Android 8.0 or newer. Morphy isn't on Google Play, so you install it from a file.
+
+1. On your phone, open the [latest release](https://github.com/SanjaiPG/Morphy/releases/latest).
+2. Under **Assets**, tap the file ending in `.apk` to download it.
+3. Open the downloaded file from the notification or your **Downloads** folder.
+4. If Android says it can't install unknown apps, tap **Settings**, turn on **Allow from this source**, and go back.
+5. Tap **Install**, then **Open**.
+
+Google Play Protect may warn that it doesn't know the app, because it didn't come from the Play Store.
+
+**To update,** install the newer APK the same way. Your widgets and settings stay.
+
+### Install from a computer
+
+Use this if there is no release yet, or if you want to change the code.
+
+1. On your phone, open **Settings → About phone** and tap **Build number** seven times. On Samsung phones it's under **Software information**.
+2. In **Developer options**, turn on **USB debugging**.
+3. Connect the phone by USB and allow the computer when the phone asks.
+4. Open this project in Android Studio, choose your phone at the top, and press **Run**. Or run `sh ./gradlew installDebug`.
+
+## Add the widget
+
+1. Open Morphy and tap **Sample scenes** at the top. Allow photo access, then choose an album. To pick single photos instead, tap the button beside it.
+2. Swipe through the animations at the bottom, and set the filter, frame and timing on the right.
+3. Tap **Add to home** and confirm.
+4. Hold the widget on your home screen to move or resize it.
+
+After that, tap the **left or right edge** of the widget to change the photo, and the **middle** to edit it.
+
+## Problems
+
+| Problem | What to do |
+| --- | --- |
+| Samsung phone blocks the install | Turn off **Settings → Security and privacy → Auto Blocker**, install Morphy, then turn it back on |
+| "App not installed" | An older copy may be signed with a different key. Uninstall it and try again. You'll need to add your widgets again |
+| "No photos to show" | Tap the widget and choose an album, and check that Morphy may see your photos |
+| **Add to home** does nothing | Some launchers don't support it. Hold an empty spot on the home screen, tap **Widgets**, and drag Morphy out |
+| Still changes late | Android decides the exact time to save battery, so it can be later than the time you chose |
+
 ## Privacy
 
 Morphy has no internet permission, so your photos stay on your phone. It has no ads, accounts or tracking.
 Photo access is used only to show the photos and albums you choose.
-
-## Install
-
-Download the APK from [Releases](https://github.com/SanjaiPG/Morphy/releases) and open it on a phone with Android 8.0 or newer.
 
 ## Build
 

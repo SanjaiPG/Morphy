@@ -132,7 +132,8 @@ fun MotionPreview(
             key(current) {
                 AndroidView(
                     factory = { viewContext ->
-                        AdapterViewFlipper(viewContext).apply {
+                        // Android only loops this view when it is built with attributes, even empty ones.
+                        AdapterViewFlipper(viewContext, null).apply {
                             // Set first, so the opening photo gets the flipper's own quick fade.
                             adapter = current.photos
                             setInAnimation(viewContext, Motion.ENTER)
