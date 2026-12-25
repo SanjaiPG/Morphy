@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Morphy</string>
     <string name="widget_label">Morphy Photo Frame</string>
-    <string name="widget_description">Your photos on the home screen, with playful animated changes.</string>
+    <string name="widget_description">Your photos on the home screen, with calm animated changes.</string>
     <string name="widget_config_title">Configure Photo Widget</string>
     <string name="widget_prev_cd">Previous photo</string>
     <string name="widget_config_cd">Configure widget</string>

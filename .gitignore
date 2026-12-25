@@ -10,6 +10,10 @@
 .DS_Store
 /build
 /captures
+/.idea/deploymentTargetSelector.xml
+/keystore.properties
+*.jks
+*.keystore
 .externalNativeBuild
 .cxx
 local.properties

@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Release signing comes from keystore.properties, or from environment variables on GitHub.
+val keystoreProperties = Properties().apply {
+    val text = providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties")).asText.orNull
+    text?.let { load(it.reader()) }
+}
+
+fun signingValue(property: String, variable: String): String? =
+    keystoreProperties.getProperty(property) ?: providers.environmentVariable(variable).orNull?.ifBlank { null }
+
+val releaseStoreFile = signingValue("storeFile", "MORPHY_KEYSTORE_FILE")
 
 android {
     namespace = "com.example.morphy"
@@ -19,11 +32,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = signingValue("storePassword", "MORPHY_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "MORPHY_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "MORPHY_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
@@ -50,6 +74,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.exifinterface)
     testImplementation(libs.junit)
+    testImplementation(libs.json)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

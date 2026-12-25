@@ -48,9 +48,6 @@
             android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.morphy.ACTION_NEXT_PHOTO" />
-                <action android:name="com.example.morphy.ACTION_PREV_PHOTO" />
-                <action android:name="com.example.morphy.ACTION_WIDGET_PINNED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

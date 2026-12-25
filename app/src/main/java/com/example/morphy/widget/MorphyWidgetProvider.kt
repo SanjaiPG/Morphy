@@ -6,10 +6,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.widget.RemoteViews
 import com.example.morphy.R
 import com.example.morphy.data.WidgetPreferencesRepository
 import com.example.morphy.ui.WidgetConfigActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -62,6 +64,11 @@ class MorphyWidgetProvider : AppWidgetProvider() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 work(app)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A widget that misses one update is better than the whole app crashing.
+                Log.w("MorphyWidget", "Widget update failed", e)
             } finally {
                 pending?.finish()
             }
